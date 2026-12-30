@@ -5,7 +5,7 @@
     "owner": "wklingner",
     "repo": "world-researcher",
     "category": "General",
-    "allowPublicBoard": false
+    "allowPublicBoard": true
   },
   "researcherLogins": ["wklingner"],
   "model": {

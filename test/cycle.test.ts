@@ -77,14 +77,18 @@ test("changed conditions block cycles until recorded with a reason", async () =>
   assert.equal(s.log.events({ types: ["config.recorded"] }).at(-1)!.payload.reason, "Test");
 });
 
-test("a live board refuses an unisolated sandbox, and a public repository", async () => {
+test("a live board refuses an unisolated sandbox, and a public repository unless allowed", async () => {
   const s = setup();
   s.board.status = { live: true, private: true };
   await assert.rejects(runCycle(s.deps), /without a container/);
   s.board.status = { live: true, private: false };
   const isolated: Sandbox = { isolated: true, description: "", start: () => s.deps.sandbox.start() };
+  const board = s.config.experiment.board;
+  board.allowPublicBoard = false;
   await assert.rejects(runCycle({ ...s.deps, sandbox: isolated }), /repository is public/);
   assert.equal(s.model.requests.length, 0);
+  board.allowPublicBoard = true;
+  assert.equal((await runCycle({ ...s.deps, sandbox: isolated })).outcome, "end_turn");
 });
 
 test("messages stay unread if the budget ran out before the agent saw them", async () => {

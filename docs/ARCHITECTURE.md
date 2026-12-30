@@ -14,7 +14,8 @@
 ## One cycle
 
 1. Refuse to start if the experiment files changed without being recorded.
-2. Connect as the agent's App. Refuse a public repository or an App with extra permissions.
+2. Connect as the agent's App. Refuse an App with extra permissions, or a public
+   repository unless `allowPublicBoard` is set (it is).
 3. Compare the board with the log. Record new, altered, missing and excluded messages.
 4. Start the container and send the agent its notes, the thread list and unread messages.
 5. Serve its requests until it stops. Posting nothing is a normal result.

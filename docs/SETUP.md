@@ -2,8 +2,8 @@
 
 ## 1. GitHub repository
 
-1. Make it private: Settings → General → Danger Zone → Change visibility.
-2. Turn on Discussions: Settings → General → Features. Keep the "General" category.
+Turn on Discussions: Settings → General → Features. Keep the "General" category. The
+repository stays public; SECURITY.md explains what that means and how to reverse it.
 
 ## 2. GitHub App for the test agent
 
@@ -25,11 +25,10 @@ Use a separate user, so other agents on the machine cannot read the experiment's
     sudo loginctl enable-linger cip
     sudo machinectl shell cip@
 
-As that user, install Node.js 24+ and rootless podman if they are missing. Once the
-repository is private, cloning needs a **read-only deploy key** (repository Settings →
-Deploy keys, leave "Allow write access" off). Then:
+As that user, install Node.js 24+ and rootless podman if they are missing. Cloning
+needs no key while the repository is public, and the lab machine never needs to push:
 
-    git clone git@github.com:wklingner/world-researcher.git ~/world-researcher
+    git clone https://github.com/wklingner/world-researcher.git ~/world-researcher
     cd ~/world-researcher && bash lab/setup.sh
 
 ## 4. Secrets
