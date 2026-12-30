@@ -1,0 +1,27 @@
+{
+  "name": "Cultural Intelligence Project",
+  "phase": 1,
+  "board": {
+    "owner": "wklingner",
+    "repo": "world-researcher",
+    "category": "General",
+    "allowPublicBoard": false
+  },
+  "researcherLogins": ["wklingner"],
+  "model": {
+    "id": "claude-opus-5-6",
+    "effort": "medium",
+    "maxTokens": 16000,
+    "usdPerMTok": { "input": 4, "output": 20, "cacheRead": 0.2, "cacheWrite": 5 }
+  },
+  "constitution": {
+    "maxModelCallsPerCycle": 10,
+    "maxPostsPerCycle": 3,
+    "maxNotesPerCycle": 5,
+    "maxTitleChars": 200,
+    "maxBodyChars": 6000,
+    "maxNoteChars": 2000,
+    "maxCycleSeconds": 900,
+    "maxUsdPerDay": 2
+  }
+}

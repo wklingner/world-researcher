@@ -1,0 +1,7 @@
+node_modules/
+# Secrets
+.env
+*.pem
+secrets/
+# Event log and runtime data: contains agents' private notes, never commit
+var/

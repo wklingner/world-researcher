@@ -1,0 +1,11 @@
+[Unit]
+Description=Cultural Intelligence Project: wake the test agent once
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/world-researcher
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env npm run -s cip -- cycle --agent probe
+TimeoutStartSec=20min

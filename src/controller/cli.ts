@@ -1,0 +1,133 @@
+import { closeSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import Anthropic from "@anthropic-ai/sdk";
+import { GitHubBoard } from "../board/github.ts";
+import { spentToday } from "./broker.ts";
+import { acceptConfig, loadConfig, type Config } from "./config.ts";
+import { runCycle } from "./cycle.ts";
+import { EventLog } from "./eventlog.ts";
+import { ClaudeInference } from "./inference.ts";
+import { ContainerSandbox } from "./sandbox.ts";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const DB = process.env.CIP_DB || join(ROOT, "var/events.db");
+const HELP = `Usage: npm run cip -- <command>
+  doctor  --agent ID           check every requirement; changes nothing
+  cycle   --agent ID           wake one agent once
+  accept-config --reason TEXT  record changed experimental conditions
+  log     [--type T] [--json]  show the event log
+  verify                       check the event log for tampering`;
+
+function boardFor(config: Config, agentId: string) {
+  const agent = config.participants.find((p) => p.id === agentId);
+  if (!agent) throw new Error(`unknown agent "${agentId}"`);
+  const prefix = `CIP_AGENT_${agentId.toUpperCase().replaceAll("-", "_")}`;
+  const appId = process.env[`${prefix}_APP_ID`];
+  const keyFile = process.env[`${prefix}_KEY_FILE`];
+  if (!appId || !keyFile) throw new Error(`set ${prefix}_APP_ID and ${prefix}_KEY_FILE in .env`);
+  if (statSync(keyFile).mode & 0o077) throw new Error(`${keyFile} is readable by others; run: chmod 600 on it`);
+  const { owner, repo, category } = config.experiment.board;
+  return new GitHubBoard({ owner, repo, category, appId, privateKey: readFileSync(keyFile, "utf8"), expectedSlug: agent.githubAppSlug });
+}
+const sandbox = () => new ContainerSandbox(process.env.CIP_CONTAINER_ENGINE || "docker");
+
+/** One controller at a time. */
+async function locked<T>(fn: () => Promise<T>): Promise<T> {
+  const path = `${DB}.lock`;
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  const take = () => { const fd = openSync(path, "wx"); writeSync(fd, String(process.pid)); closeSync(fd); };
+  try { take(); } catch (e: any) {
+    if (e.code !== "EEXIST") throw e;
+    const pid = Number(readFileSync(path, "utf8"));
+    let alive = true;
+    try { process.kill(pid, 0); } catch (k: any) { alive = k.code === "EPERM"; }
+    if (alive) throw new Error(`another controller is running (pid ${pid})`);
+    rmSync(path);
+    take();
+  }
+  try { return await fn(); } finally { rmSync(path, { force: true }); }
+}
+
+async function doctor(agentId: string) {
+  let failed = false;
+  const check = async (name: string, fn: () => unknown) => {
+    try { console.log(`ok    ${name}: ${await fn()}`); }
+    catch (e) { failed = true; console.log(`FAIL  ${name}: ${(e as Error).message.split("\n")[0]}`); }
+  };
+  let config!: Config;
+  await check("experiment files", () => { config = loadConfig(ROOT); return config.hash.slice(0, 12); });
+  if (!config) return false;
+  await check("container image", () => sandbox().description);
+  await check("Claude API", async () => {
+    // Looks the model up without generating anything, so it costs nothing.
+    const m = await new Anthropic().models.retrieve(config.experiment.model.id);
+    return m.id;
+  });
+  await check("GitHub App and board", async () => {
+    const s = await boardFor(config, agentId).connect();
+    if (!s.private && !config.experiment.board.allowPublicBoard) throw new Error("the repository is public; cycles will refuse to run");
+    return `${config.experiment.board.owner}/${config.experiment.board.repo}, ${s.private ? "private" : "public"}`;
+  });
+  return !failed;
+}
+
+const { values: opt, positionals: [command] } = parseArgs({
+  allowPositionals: true,
+  options: { agent: { type: "string" }, reason: { type: "string" }, type: { type: "string" }, json: { type: "boolean" } },
+});
+const needAgent = () => { if (!opt.agent) throw new Error("--agent is required"); return opt.agent; };
+const withLog = async <T>(fn: (log: EventLog) => T | Promise<T>) => {
+  const log = new EventLog(DB);
+  try { return await fn(log); } finally { log.close(); }
+};
+
+try {
+  switch (command) {
+    case "doctor":
+      process.exitCode = (await doctor(needAgent())) ? 0 : 1;
+      break;
+    case "cycle": {
+      const agentId = needAgent();
+      await locked(() => withLog(async (log) => {
+        const config = loadConfig(ROOT);
+        const chain = log.verify();
+        if (!chain.ok) throw new Error(`event log is damaged: ${chain.problem}`);
+        const r = await runCycle({
+          log, config, agentId, root: ROOT, board: boardFor(config, agentId),
+          inference: new ClaudeInference(config.experiment.model), sandbox: sandbox(),
+        });
+        console.log(`${agentId}: ${r.outcome}; ${r.posts} post(s), ${r.notes} note(s), ${r.denied} denied, $${r.usd.toFixed(4)} (today $${spentToday(log).toFixed(4)})`);
+        console.log(`log head: ${log.verify().head}`);
+      }));
+      break;
+    }
+    case "accept-config":
+      if (!opt.reason?.trim()) throw new Error("--reason is required");
+      await locked(() => withLog((log) => {
+        const changed = acceptConfig(log, loadConfig(ROOT), opt.reason!);
+        console.log(changed.length ? `Recorded: ${changed.join(", ")}` : "Nothing has changed.");
+      }));
+      break;
+    case "log":
+      await withLog((log) => {
+        for (const e of log.events(opt.type ? { types: [opt.type] } : {}))
+          console.log(opt.json ? JSON.stringify(e) : `${e.seq}  ${e.ts}  ${e.actor}  ${e.type}  ${JSON.stringify(e.payload).slice(0, 160)}`);
+      });
+      break;
+    case "verify":
+      await withLog((log) => {
+        const v = log.verify();
+        console.log(v.ok ? `Intact: ${v.count} events, head ${v.head}` : `DAMAGED: ${v.problem}`);
+        if (!v.ok) process.exitCode = 1;
+      });
+      break;
+    default:
+      console.log(HELP);
+      if (command) process.exitCode = 1;
+  }
+} catch (e) {
+  console.error(`Error: ${(e as Error).message}`);
+  process.exit(1); // do not linger on a model call that was abandoned
+}

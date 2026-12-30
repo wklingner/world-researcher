@@ -1,0 +1,11 @@
+[Unit]
+Description=Wake the Cultural Intelligence Project test agent
+
+[Timer]
+# An experimental condition: changes must be recorded with accept-config.
+OnCalendar=00/6:00
+RandomizedDelaySec=30min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,8 @@
+{
+  "id": "probe",
+  "displayName": "Probe",
+  "role": "test",
+  "language": "de-DE",
+  "languageName": "Standarddeutsch",
+  "githubAppSlug": "cip-probe"
+}

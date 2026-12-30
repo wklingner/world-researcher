@@ -1,0 +1,6 @@
+# Participant runtime. Holds one dependency-free file: no secrets, no SDK, no GitHub client.
+FROM node:24-alpine
+WORKDIR /app
+COPY src/agent/runtime.ts ./runtime.ts
+USER 65534:65534
+ENTRYPOINT ["node", "/app/runtime.ts"]
