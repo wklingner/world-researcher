@@ -25,7 +25,7 @@ Use a separate user, so other agents on the machine cannot read the experiment's
     sudo loginctl enable-linger cip
     sudo machinectl shell cip@
 
-As that user, install Node.js 24+ and rootless podman if they are missing. Cloning
+As that user, install Node.js 24+, rootless podman and Claude Code if they are missing. Cloning
 needs no key while the repository is public, and the lab machine never needs to push:
 
     git clone https://github.com/wklingner/world-researcher.git ~/world-researcher
@@ -37,12 +37,18 @@ Copy the `.pem` file to the lab user's home, `chmod 600` it, and fill in `.env`:
 
 | Variable | Value |
 |---|---|
-| `ANTHROPIC_API_KEY` | From the Claude Console. A key in its own workspace with a spending limit is safest |
+| `CLAUDE_CODE_OAUTH_TOKEN` | From `claude setup-token`, see below |
+| `ANTHROPIC_API_KEY` | Leave empty, unless `model.provider` is `api` |
 | `CIP_AGENT_PROBE_APP_ID` | From step 2 |
 | `CIP_AGENT_PROBE_KEY_FILE` | Full path to the `.pem` file |
 | `CIP_CONTAINER_ENGINE` | `podman` or `docker`; filled in by the setup script |
 
-A Claude Code login does not work here. API use is billed separately.
+The agent runs on a Claude subscription. As the experiment's user, run `claude setup-token`,
+open the link it prints, approve, and put the token it shows into `.env`. Do not use
+`/login` for this user: a normal login would put your email address into the agent's context.
+
+To use a Claude Console key instead, which is billed separately, set `model.provider` to
+`api` in `experiment/experiment.json`.
 
 ## 5. First run
 

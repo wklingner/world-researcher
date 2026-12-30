@@ -13,6 +13,7 @@ let n = 0;
 
 /** Plays back scripted model turns. A turn is a list of tool calls; [] ends the cycle. */
 export class ScriptedModel implements Inference {
+  readonly description = "scripted";
   readonly requests: InferenceRequest[] = [];
   private readonly turns: Call[][];
   private readonly outputTokens: number;

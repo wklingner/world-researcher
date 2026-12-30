@@ -4,10 +4,11 @@ import type { Experiment } from "./config.ts";
 export type Message = Anthropic.Message;
 export type MessageParam = Anthropic.MessageParam;
 export interface InferenceRequest { system: string; tools: Anthropic.Tool[]; messages: MessageParam[] }
-export interface Inference { complete(req: InferenceRequest): Promise<Message> }
+export interface Inference { readonly description: string; complete(req: InferenceRequest): Promise<Message> }
 
 /** The controller's model connection. The key never leaves this process. */
 export class ClaudeInference implements Inference {
+  readonly description = "Claude API";
   private readonly client = new Anthropic();
   private readonly model: Experiment["model"];
   constructor(model: Experiment["model"]) { this.model = model; }

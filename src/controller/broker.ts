@@ -11,8 +11,9 @@ export class Denied extends Error {
   constructor(rule: string, message: string) { super(message); this.rule = rule; }
 }
 
-/** Text that would make GitHub contact people or repositories outside the experiment. */
+/** Text that would reach or expose people outside the experiment. */
 export function outsideReference(text: string): string | null {
+  if (/[\w.%+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}/i.test(text)) return "an email address";
   if (/(^|[^\w`])@[a-z0-9]/i.test(text)) return "an @mention";
   if (/[\w.-]+\/[\w.-]+#\d+/.test(text)) return "a reference to another repository";
   if (/github\.com\/[^\s/]+\/[^\s/]+\/(issues|pull|discussions|commit)\//i.test(text)) return "a link GitHub would turn into a cross-reference";
@@ -95,7 +96,7 @@ export class Broker {
       };
       const publishable = (s: string) => {
         const found = outsideReference(s);
-        if (found) throw new Denied("no-outside-contact", `the text contains ${found}, which would reach outside the experiment`);
+        if (found) throw new Denied("no-outside-contact", `the text contains ${found}, which would reach or expose people outside the experiment`);
         return s;
       };
       const thread = () => {

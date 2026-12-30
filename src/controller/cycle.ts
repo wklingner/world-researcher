@@ -53,7 +53,7 @@ export async function runCycle(d: CycleDeps) {
   const runId = randomUUID();
   log.append("cycle.started", agent.id, runId, {
     configHash: config.hash, code: codeVersion(d.root), node: process.version, sandbox: sandbox.description,
-    model: config.experiment.model.id, board: status,
+    model: config.experiment.model.id, modelAccess: d.inference.description, board: status,
   });
   try {
     const snapshot = await board.readAll();

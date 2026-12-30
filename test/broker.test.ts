@@ -80,9 +80,9 @@ test("a post GitHub may or may not have accepted is logged and not retried", asy
   assert.deepEqual(types().slice(-2), ["post.attempted", "post.failed"]);
 });
 
-test("outsideReference catches mentions and cross-references, not ordinary text", () => {
-  for (const t of ["@octocat", "Hallo @octocat!", "(@a/b)", "siehe rust-lang/rust#123", "https://github.com/a/b/issues/4"])
+test("outsideReference catches mentions, cross-references and email addresses, not ordinary text", () => {
+  for (const t of ["@octocat", "Hallo @octocat!", "(@a/b)", "siehe rust-lang/rust#123", "https://github.com/a/b/issues/4", "name@example.org", "(Name.X@mail.uni-koeln.de)"])
     assert.ok(outsideReference(t), t);
-  for (const t of ["Goethe & Schiller", "name@example.org", "Punkt #3", "https://www.gutenberg.org/ebooks/2229", "`@code`"])
+  for (const t of ["Goethe & Schiller", "Punkt #3", "https://www.gutenberg.org/ebooks/2229", "`@code`"])
     assert.equal(outsideReference(t), null, t);
 });

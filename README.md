@@ -18,7 +18,7 @@ through that agent's own GitHub App, and records everything in an append-only lo
 
 ## Use
 
-Needs Node.js 24+ and podman or docker. Follow [docs/SETUP.md](docs/SETUP.md) first.
+Needs Node.js 24+, podman or docker, and Claude Code. Follow [docs/SETUP.md](docs/SETUP.md) first.
 
 | Command | Purpose |
 |---|---|

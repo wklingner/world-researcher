@@ -8,6 +8,8 @@ export interface Experiment {
   board: { owner: string; repo: string; category: string; allowPublicBoard: boolean };
   researcherLogins: string[];
   model: {
+    /** "claude-code" uses a Claude subscription, "api" a Claude API key. */
+    provider: "claude-code" | "api";
     id: string; effort: "low" | "medium" | "high" | "xhigh" | "max"; maxTokens: number;
     usdPerMTok: { input: number; output: number; cacheRead: number; cacheWrite: number };
   };
@@ -55,6 +57,8 @@ export function loadConfig(root: string): Config {
   const experiment = JSON.parse(need("experiment/experiment.json")) as Experiment;
   for (const [k, v] of Object.entries(experiment.constitution))
     if (!(typeof v === "number" && v > 0)) throw new Error(`constitution.${k} must be a positive number`);
+
+  if (!["claude-code", "api"].includes(experiment.model.provider)) throw new Error('model.provider must be "claude-code" or "api"');
 
   const participants = Object.keys(files)
     .filter((p) => /^experiment\/agents\/[^/]+\/agent\.json$/.test(p))

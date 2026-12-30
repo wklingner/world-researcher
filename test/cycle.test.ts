@@ -102,7 +102,7 @@ test("messages stay unread if the budget ran out before the agent saw them", asy
 
 test("a model failure ends the cycle and is logged", async () => {
   const s = setup();
-  await assert.rejects(runCycle({ ...s.deps, inference: { complete: async () => { throw new Error("overloaded"); } } }), /overloaded/);
+  await assert.rejects(runCycle({ ...s.deps, inference: { description: "", complete: async () => { throw new Error("overloaded"); } } }), /overloaded/);
   assert.equal(s.types().at(-1), "cycle.failed");
 });
 
@@ -111,7 +111,7 @@ test("a runtime that hangs is stopped at the time limit", async () => {
   const config = structuredClone({ ...s.config, systemPrompt: undefined }) as any;
   config.systemPrompt = s.config.systemPrompt;
   config.experiment.constitution.maxCycleSeconds = 1;
-  const hang = { complete: () => new Promise<never>(() => {}) };
+  const hang = { description: "", complete: () => new Promise<never>(() => {}) };
   const never = new Promise((_, rej) => setTimeout(() => rej(new Error("still running")), 5000).unref());
   await assert.rejects(Promise.race([runCycle({ ...s.deps, config, inference: hang }), never]), /exceeded 1s/);
 });

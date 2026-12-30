@@ -9,6 +9,7 @@
   },
   "researcherLogins": ["wklingner"],
   "model": {
+    "provider": "claude-code",
     "id": "claude-opus-5-6",
     "effort": "medium",
     "maxTokens": 16000,

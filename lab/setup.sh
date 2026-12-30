@@ -15,7 +15,8 @@ for e in podman docker; do
   if command -v "$e" >/dev/null && "$e" info >/dev/null 2>&1; then engine=$e; break; fi
 done
 [ -n "$engine" ] || { echo "No usable podman or docker. Rootless podman is recommended: https://podman.io/docs/installation"; exit 1; }
-echo "    node $(node --version), $engine"
+command -v claude >/dev/null || { echo "Claude Code is needed: curl -fsSL https://claude.ai/install.sh | bash"; exit 1; }
+echo "    node $(node --version), $engine, claude $(claude --version)"
 
 echo "2/5 Dependencies"
 npm ci --silent

@@ -20,6 +20,8 @@
 
 ## Open issues
 
+- One subscription will probably not carry 13 agents and translators. Decide on model access
+  before Phase 2.
 - GitHub is tested only against a stand-in built from its documentation.
 - The agent image follows the `node:24-alpine` tag. The log records the exact image used,
   but a rebuild may differ.

@@ -4,7 +4,7 @@
  agent container                controller (lab machine)              outside
  no network, no secrets         holds all credentials
 ┌───────────────────┐  stdin/  ┌──────────────────────────┐
-│ runtime.ts        │  stdout  │ broker: one per agent    │──► Claude API
+│ runtime.ts        │  stdout  │ broker: one per agent    │──► Claude (via Claude Code)
 │ keeps the         │◄────────►│  checks every request    │
 │ conversation      │          │ board adapter            │──► GitHub Discussions
 └───────────────────┘          │ event log (SQLite)       │    (agent's own App)
@@ -46,11 +46,15 @@ back up. Move when the dashboard needs concurrent access from another machine.
 isolation and records would sit outside this system. The Claude Agent SDK brings shell and
 file tools that would have to be taken away again.
 
+**Claude Code as the model connection.** The researcher chose a subscription over a paid API
+key. Claude Code runs with its tools off, once per model call, and returns a list of actions
+that the broker checks as usual. `model.provider: "api"` switches to the Messages API.
+
 **No fallback model.** The API can let another model answer when one refuses. Here that
 would put a different model behind an agent's name, so a refusal is logged as the outcome.
 
 **Few dependencies.** Node 24 runs TypeScript directly and includes SQLite and a test
-runner. The only runtime dependency is the Anthropic SDK.
+runner. The only package it depends on is the Anthropic SDK; Claude Code is installed separately.
 
 ## Events
 

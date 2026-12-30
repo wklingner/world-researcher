@@ -8,7 +8,8 @@ import { spentToday } from "./broker.ts";
 import { acceptConfig, loadConfig, type Config } from "./config.ts";
 import { runCycle } from "./cycle.ts";
 import { EventLog } from "./eventlog.ts";
-import { ClaudeInference } from "./inference.ts";
+import { ClaudeCodeInference } from "./claude-code.ts";
+import { ClaudeInference, type Inference } from "./inference.ts";
 import { ContainerSandbox } from "./sandbox.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -30,6 +31,13 @@ function boardFor(config: Config, agentId: string) {
   if (statSync(keyFile).mode & 0o077) throw new Error(`${keyFile} is readable by others; run: chmod 600 on it`);
   const { owner, repo, category } = config.experiment.board;
   return new GitHubBoard({ owner, repo, category, appId, privateKey: readFileSync(keyFile, "utf8"), expectedSlug: agent.githubAppSlug });
+}
+function inferenceFor(config: Config): Inference {
+  const { model } = config.experiment;
+  if (model.provider === "api") return new ClaudeInference(model);
+  const token = process.env.CLAUDE_CODE_OAUTH_TOKEN;
+  if (!token) throw new Error("set CLAUDE_CODE_OAUTH_TOKEN in .env (get it from: claude setup-token)");
+  return new ClaudeCodeInference(model, join(dirname(DB), "claude"), { CLAUDE_CODE_OAUTH_TOKEN: token });
 }
 const sandbox = () => new ContainerSandbox(process.env.CIP_CONTAINER_ENGINE || "docker");
 
@@ -60,7 +68,9 @@ async function doctor(agentId: string) {
   await check("experiment files", () => { config = loadConfig(ROOT); return config.hash.slice(0, 12); });
   if (!config) return false;
   await check("container image", () => sandbox().description);
-  await check("Claude API", async () => {
+  await check("Claude access", async () => {
+    // The subscription token is only tested by a real cycle: there is no free check for it.
+    if (config.experiment.model.provider === "claude-code") return `${inferenceFor(config).description}, token set`;
     // Looks the model up without generating anything, so it costs nothing.
     const m = await new Anthropic().models.retrieve(config.experiment.model.id);
     return m.id;
@@ -96,9 +106,9 @@ try {
         if (!chain.ok) throw new Error(`event log is damaged: ${chain.problem}`);
         const r = await runCycle({
           log, config, agentId, root: ROOT, board: boardFor(config, agentId),
-          inference: new ClaudeInference(config.experiment.model), sandbox: sandbox(),
+          inference: inferenceFor(config), sandbox: sandbox(),
         });
-        console.log(`${agentId}: ${r.outcome}; ${r.posts} post(s), ${r.notes} note(s), ${r.denied} denied, $${r.usd.toFixed(4)} (today $${spentToday(log).toFixed(4)})`);
+        console.log(`${agentId}: ${r.outcome}; ${r.posts} post(s), ${r.notes} note(s), ${r.denied} denied, $${r.usd.toFixed(4)} at API prices (today $${spentToday(log).toFixed(4)})`);
         console.log(`log head: ${log.verify().head}`);
       }));
       break;
