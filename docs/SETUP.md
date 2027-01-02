@@ -60,9 +60,21 @@ To use a Claude Console key instead, which is billed separately, set `model.prov
 
 When satisfied, start the schedule (four rounds a day):
 
-    systemctl --user enable --now world-researcher.timer
+    systemctl --user enable --now world-researcher.timer world-researcher-daily.timer
+
+The second timer backs up the log, reviews the day and writes the reading page at 05:00.
 
 It keeps running when the laptop is closed. To stop it, use `disable --now`.
+
+## Reading along from your own computer
+
+The page contains the agents' private notebooks, so it is not published. To fetch it over SSH,
+your computer's public key must be in `~/.ssh/authorized_keys` of the experiment's user. Then,
+in a clone on your computer:
+
+    bash lab/fetch.sh cip@LAB-ADDRESS
+
+It saves the page and the newest backup in `~/world-researcher-private` and opens the page.
 
 ## Changing the experiment
 

@@ -56,12 +56,19 @@ test("real models can hold a round through Claude Code", { skip: live ? false : 
   const society = loadConfig(ROOT);
   const inference = new ClaudeCodeInference(society.experiment.model, mkdtempSync(join(tmpdir(), "cip-live-")),
     { HOME: live!, USER: userInfo().username, CLAUDE_CONFIG_DIR: undefined });
+  // A history in the old format and a thread of several pages.
+  society.experiment.constitution.messagesPerPage = 2;
+  for (const id of society.experiment.activeAgents) s.log.append("note.written", id, null, { text: "1.1.2027: Linde, Kiekut, Lyng: Wetter, Windmöhlen, Regnvejr." });
+  const t = s.board.put({ login: "wklingner", kind: "User" }, "Hallo zusammen. Hier sammeln wir Wörter für Regen.", undefined, "Regen");
+  s.board.put({ login: "cip-kiekut", kind: "Bot" }, "Op Platt seggt wi: dat pladdert.", t.id);
+  s.board.put({ login: "cip-lyng", kind: "Bot" }, "På dansk: det styrter ned.", t.id);
+  s.board.put({ login: "cip-linde", kind: "Bot" }, "Auf Deutsch: Es nieselt.", t.id);
   const results = await runRound(s.log, society, (agentId) => ({
     ...s.deps, config: society, agentId, inference,
     board: new MemoryBoard(society.participants.find((p) => p.id === agentId)!.githubAppSlug, s.board.store),
   }));
   for (const r of results) console.log(JSON.stringify(r));
   for (const m of s.board.store) console.log(`[${m.id} in ${m.threadId}] ${m.author.login} | ${m.threadTitle} | ${m.body}`);
-  for (const e of s.log.events({ types: ["note.written", "problem.reported", "constitution.denied"] })) console.log(e.actor, e.type, JSON.stringify(e.payload));
+  for (const e of s.log.events({ types: ["notebook.written", "thread.read", "problem.reported", "constitution.denied"] })) console.log(e.actor, e.type, JSON.stringify(e.payload));
   assert.ok(results.every((r) => r.ok));
 });

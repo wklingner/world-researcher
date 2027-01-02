@@ -19,11 +19,13 @@
   "constitution": {
     "maxModelCallsPerCycle": 10,
     "maxPostsPerCycle": 3,
-    "maxNotesPerCycle": 5,
+    "maxNotebookWritesPerCycle": 3,
     "maxReportsPerCycle": 2,
     "maxTitleChars": 200,
     "maxBodyChars": 6000,
-    "maxNoteChars": 2000,
+    "maxNotebookChars": 6000,
+    "maxReportChars": 2000,
+    "messagesPerPage": 20,
     "maxCycleSeconds": 900,
     "maxUsdPerDay": 2
   }

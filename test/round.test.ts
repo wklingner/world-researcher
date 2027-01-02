@@ -73,7 +73,7 @@ test("the test agent is retired and its threads stay out of participants' sight"
   const old = s.board.put({ login: "wklingner", kind: "User" }, "ALT Begrüßung", undefined, "ALT");
   s.board.put({ login: "cip-probe", kind: "Bot" }, "ALT Antwort", old.id);
   s.board.put({ login: "wklingner", kind: "User" }, "NEU Hallo", undefined, "NEU");
-  const r = await runCycle(s.depsFor("lyng", [[["read_thread", { thread_id: old.id }]]]));
+  const r = await runCycle(s.depsFor("lyng", [[["read_thread", { thread_id: old.id, page: 1 }]]]));
   const seen = JSON.stringify(s.models.get("lyng")!.requests);
   assert.ok(seen.includes("NEU Hallo") && !seen.includes("ALT"));
   assert.equal(r.denied, 1);

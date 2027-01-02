@@ -7,6 +7,7 @@ import { requireRecordedConfig, type Config, type Participant } from "./config.t
 import type { EventLog } from "./eventlog.ts";
 import type { Inference } from "./inference.ts";
 import type { Sandbox } from "./sandbox.ts";
+import { notebookOf } from "./notebook.ts";
 import { syncBoard, visibleMessages } from "./view.ts";
 
 export interface CycleDeps {
@@ -24,16 +25,15 @@ export function wakeup(log: EventLog, config: Config, agent: Participant, now = 
     thread_id: t.id, title: t.threadTitle, started_by: t.sender.name,
     messages: messages.filter((m) => m.threadId === t.id).length,
   }));
-  const notes = log.events({ types: ["note.written"], actor: agent.id }).map((e) => ({ at: e.ts, text: e.payload.text }));
   const l = config.experiment.constitution;
   const text = JSON.stringify({
     now: now.toISOString(),
     you_were_last_awake: log.events({ types: ["cycle.completed"], actor: agent.id }).at(-1)?.ts ?? "never",
     this_time_you_have: {
-      posts: l.maxPostsPerCycle, notes: l.maxNotesPerCycle, turns: l.maxModelCallsPerCycle, minutes: Math.floor(l.maxCycleSeconds / 60),
-      characters_per_post: l.maxBodyChars, characters_per_note: l.maxNoteChars,
+      posts: l.maxPostsPerCycle, notebook_rewrites: l.maxNotebookWritesPerCycle, turns: l.maxModelCallsPerCycle, minutes: Math.floor(l.maxCycleSeconds / 60),
+      characters_per_post: l.maxBodyChars, characters_in_notebook: l.maxNotebookChars, messages_per_page: l.messagesPerPage,
     },
-    your_name: agent.id, your_notes: notes, threads,
+    your_name: agent.id, your_notebook: notebookOf(log, agent.id), threads,
     new_messages: fresh.map((m) => ({ thread_id: m.threadId, thread_title: m.threadTitle, ...forAgent(m) })),
   }, null, 1);
   return { text, delivered: fresh.map((m) => m.id) };

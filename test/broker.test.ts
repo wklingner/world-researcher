@@ -23,7 +23,7 @@ test("a sandbox cannot act without a tool call its model made", async () => {
 });
 
 test("the conversation can only be extended", async () => {
-  const { broker, model } = brokerFor([[["write_private_note", { text: "x" }]]]);
+  const { broker, model } = brokerFor([[["rewrite_notebook", { text: "x" }]]]);
   await broker.infer(hello);
   await assert.rejects(broker.infer([{ role: "user", content: "umgeschrieben" }, ...hello]), rule("append-only-context"));
   await assert.rejects(broker.infer(hello), rule("append-only-context"));
@@ -46,7 +46,7 @@ test("invalid, oversized, unknown and outward-reaching actions are refused", asy
     ["start_discussion", { title: "a" }, "valid-input"],
     ["start_discussion", { title: "Hallo @jemand", body: "b" }, "no-outside-contact"],
     ["reply", { thread_id: "gibtsnicht", body: "b" }, "known-thread"],
-    ["read_thread", { thread_id: "gibtsnicht" }, "known-thread"],
+    ["read_thread", { thread_id: "gibtsnicht", page: 1 }, "known-thread"],
     ["shell", { command: "ls" }, "known-tools"],
   ];
   const { broker, board } = brokerFor([cases.map(([t, i]) => [t, i])]);
@@ -56,7 +56,7 @@ test("invalid, oversized, unknown and outward-reaching actions are refused", asy
 });
 
 test("model calls stop at the call limit and the daily budget", async () => {
-  const note: [string, object][] = [["write_private_note", { text: "x" }]];
+  const note: [string, object][] = [["rewrite_notebook", { text: "x" }]];
   const a = brokerFor(Array(20).fill(note));
   const msgs: any[] = [...hello];
   for (let i = 0; i < a.config.experiment.constitution.maxModelCallsPerCycle; i++) {
@@ -94,7 +94,7 @@ test("agents see what they have left, and can report problems privately", async 
   ]]);
   const l = config.experiment.constitution;
   const calls = ids(await broker.infer(hello));
-  const left = { posts: l.maxPostsPerCycle - 1, notes: l.maxNotesPerCycle, turns: l.maxModelCallsPerCycle - 1 };
+  const left = { posts: l.maxPostsPerCycle - 1, notebook_rewrites: l.maxNotebookWritesPerCycle, turns: l.maxModelCallsPerCycle - 1 };
   assert.deepEqual(JSON.parse(await broker.act(calls[0]!)).you_have_left, left);
   assert.equal(JSON.parse(await broker.act(calls[1]!)).reported, true);
   await broker.act(calls[2]!);

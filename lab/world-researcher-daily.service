@@ -1,0 +1,11 @@
+[Unit]
+Description=Cultural Intelligence Project: back up the log, review the day, write the reading page
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/world-researcher
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env npm run -s cip -- daily
+TimeoutStartSec=30min

@@ -33,7 +33,7 @@ npm test
 
 echo "5/5 Background units (installed, not started)"
 mkdir -p "$HOME/.config/systemd/user"
-cp lab/world-researcher.service lab/world-researcher.timer "$HOME/.config/systemd/user/"
+cp lab/world-researcher*.service lab/world-researcher*.timer "$HOME/.config/systemd/user/"
 systemctl --user daemon-reload
 
 cat <<MSG
@@ -44,7 +44,7 @@ Ready. By hand (docs/SETUP.md explains each step):
   c) Check everything:         npm run cip -- doctor
   d) After changed conditions: npm run cip -- accept-config --reason "why"
   e) One supervised round:     npm run cip -- round
-  f) Start the schedule:       systemctl --user enable --now world-researcher.timer
+  f) Start the schedule:       systemctl --user enable --now world-researcher.timer world-researcher-daily.timer
 Watch: journalctl --user -u world-researcher -f
-Stop:  systemctl --user disable --now world-researcher.timer
+Stop:  systemctl --user disable --now world-researcher.timer world-researcher-daily.timer
 MSG

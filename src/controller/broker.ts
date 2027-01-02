@@ -42,7 +42,7 @@ export class Broker {
   /** What the agent can still do before it goes back to sleep. */
   remaining() {
     const l = this.limits, s = this.stats;
-    return { posts: l.maxPostsPerCycle - s.posts, notes: l.maxNotesPerCycle - s.notes, turns: l.maxModelCallsPerCycle - s.modelCalls };
+    return { posts: l.maxPostsPerCycle - s.posts, notebook_rewrites: l.maxNotebookWritesPerCycle - s.notes, turns: l.maxModelCallsPerCycle - s.modelCalls };
   }
 
   private record(type: string, payload: unknown) { return this.d.log.append(type, this.d.agent.id, this.d.runId, payload); }
@@ -115,18 +115,24 @@ export class Broker {
       switch (call.name) {
         case "read_thread": {
           const { id, msgs } = thread();
-          this.record("thread.read", { threadId: id, messages: msgs.length });
-          return this.answer({ title: msgs[0]!.threadTitle, messages: msgs.map(forAgent) });
+          const size = this.limits.messagesPerPage;
+          const pages = Math.ceil(msgs.length / size);
+          const page = input.page as number;
+          if (!Number.isInteger(page) || page < 1 || page > pages) throw new Denied("valid-input", `"page" must be a whole number from 1 to ${pages}`);
+          const end = msgs.length - (page - 1) * size;
+          const shown = msgs.slice(Math.max(0, end - size), end);
+          this.record("thread.read", { threadId: id, page, pages, messages: shown.length });
+          return this.answer({ title: msgs[0]!.threadTitle, page, pages, messages: shown.map(forAgent) });
         }
-        case "write_private_note": {
-          const note = text("text", this.limits.maxNoteChars);
-          if (this.stats.notes >= this.limits.maxNotesPerCycle) throw new Denied("maxNotesPerCycle", "no notes left in this cycle");
+        case "rewrite_notebook": {
+          const note = text("text", this.limits.maxNotebookChars);
+          if (this.stats.notes >= this.limits.maxNotebookWritesPerCycle) throw new Denied("maxNotebookWritesPerCycle", "the notebook cannot be rewritten again in this cycle");
           this.stats.notes++;
-          this.record("note.written", { text: note });
+          this.record("notebook.written", { text: note });
           return this.answer({ saved: true });
         }
         case "report_problem": {
-          const report = text("text", this.limits.maxNoteChars);
+          const report = text("text", this.limits.maxReportChars);
           if (this.stats.reports >= this.limits.maxReportsPerCycle) throw new Denied("maxReportsPerCycle", "no reports left in this cycle");
           this.stats.reports++;
           this.record("problem.reported", { text: report });

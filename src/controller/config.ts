@@ -16,8 +16,10 @@ export interface Experiment {
     usdPerMTok: { input: number; output: number; cacheRead: number; cacheWrite: number };
   };
   constitution: {
-    maxModelCallsPerCycle: number; maxPostsPerCycle: number; maxNotesPerCycle: number; maxReportsPerCycle: number;
-    maxTitleChars: number; maxBodyChars: number; maxNoteChars: number;
+    maxModelCallsPerCycle: number; maxPostsPerCycle: number; maxNotebookWritesPerCycle: number; maxReportsPerCycle: number;
+    maxTitleChars: number; maxBodyChars: number; maxNotebookChars: number; maxReportChars: number;
+    /** How many messages read_thread returns at once, newest page first. */
+    messagesPerPage: number;
     maxCycleSeconds: number; maxUsdPerDay: number;
   };
 }

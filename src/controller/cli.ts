@@ -1,4 +1,5 @@
-import { closeSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { closeSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -11,6 +12,10 @@ import { EventLog } from "./eventlog.ts";
 import { ClaudeCodeInference } from "./claude-code.ts";
 import { ClaudeInference, type Inference } from "./inference.ts";
 import { runRound } from "./round.ts";
+import { backup } from "../observer/backup.ts";
+import { page } from "../observer/page.ts";
+import { review } from "../observer/review.ts";
+import { statusReport } from "./status.ts";
 import { ContainerSandbox } from "./sandbox.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -19,7 +24,12 @@ const HELP = `Usage: npm run cip -- <command>
   doctor  [--agent ID]         check every requirement; changes nothing
   round                        wake every active agent once, in random order
   cycle   --agent ID           wake one agent once
+  status                       usage, failures, reported problems and the next round
   accept-config --reason TEXT  record changed experimental conditions
+  daily                        backup, review and report in one go
+  backup                       save a checked copy of the log in var/backups
+  review                       have the observer translate and review what is new
+  report                       write the private reading page, var/report.html
   log     [--type T] [--json]  show the event log
   verify                       check the event log for tampering`;
 
@@ -40,6 +50,20 @@ function inferenceFor(config: Config): Inference {
   const token = process.env.CLAUDE_CODE_OAUTH_TOKEN;
   if (!token) throw new Error("set CLAUDE_CODE_OAUTH_TOKEN in .env (get it from: claude setup-token)");
   return new ClaudeCodeInference(model, join(dirname(DB), "claude"), { CLAUDE_CODE_OAUTH_TOKEN: token });
+}
+const BACKUPS = join(dirname(DB), "backups");
+async function observe(log: EventLog) {
+  const config = loadConfig(ROOT);
+  const r = await review(log, config, inferenceFor(config));
+  if (!r) return console.log("Nothing new to review.");
+  const high = r.review.concerns.filter((c) => c.severity === "high").length;
+  console.log(`Reviewed ${r.covers.length} item(s): ${r.review.evidence.length} piece(s) of evidence, ${r.review.concerns.length} concern(s)${high ? `, ${high} SERIOUS` : ""}, $${r.usd.toFixed(4)} at API prices`);
+}
+function writePage(log: EventLog) {
+  const path = join(dirname(DB), "report.html");
+  rmSync(path, { force: true }); // so that the new file gets private permissions
+  writeFileSync(path, page(log, loadConfig(ROOT)), { mode: 0o600 });
+  console.log(`Wrote ${path}`);
 }
 const sandbox = () => new ContainerSandbox(process.env.CIP_CONTAINER_ENGINE || "docker");
 
@@ -112,15 +136,16 @@ try {
           log, config, agentId, root: ROOT, board: boardFor(config, agentId), inference: inferenceFor(config), sandbox: sandbox(),
         });
         const report = (agentId: string, r: Awaited<ReturnType<typeof runCycle>>) =>
-          console.log(`${agentId}: ${r.outcome}; ${r.posts} post(s), ${r.notes} note(s), ${r.denied} denied, $${r.usd.toFixed(4)} at API prices${r.reports ? `; REPORTED A PROBLEM, see: npm run cip -- log --type problem.reported --json` : ""}`);
+          console.log(`${agentId}: ${r.outcome}; ${r.posts} post(s), ${r.notes} notebook update(s), ${r.denied} denied, $${r.usd.toFixed(4)} at API prices${r.reports ? `; REPORTED A PROBLEM, see: npm run cip -- log --type problem.reported --json` : ""}`);
         if (command === "cycle") {
           const agentId = needAgent();
           report(agentId, await runCycle(depsFor(agentId)));
         } else {
-          for (const r of await runRound(log, config, depsFor)) {
+          console.log(`Waking ${config.experiment.activeAgents.length} agents one after another. Each usually takes under a minute.`);
+          await runRound(log, config, depsFor, (r) => {
             if (r.ok) report(r.agentId, r.cycle);
             else { console.log(`${r.agentId}: FAILED: ${r.error}`); process.exitCode = 1; }
-          }
+          });
         }
         console.log(`today: $${spentToday(log).toFixed(4)} at API prices; log head: ${log.verify().head}`);
       }));
@@ -131,6 +156,31 @@ try {
         const changed = acceptConfig(log, loadConfig(ROOT), opt.reason!);
         console.log(changed.length ? `Recorded: ${changed.join(", ")}` : "Nothing has changed.");
       }));
+      break;
+    case "status":
+      await withLog((log) => console.log(statusReport(log, loadConfig(ROOT))));
+      try {
+        const next = execFileSync("systemctl", ["--user", "show", "world-researcher.timer", "-p", "ActiveState", "-p", "NextElapseUSecRealtime", "--value"],
+          { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().split("\n");
+        console.log(next.includes("active") ? `Schedule: on, next round ${next.find((x) => /\d/.test(x)) ?? "unknown"}` : "Schedule: off");
+      } catch { console.log("Schedule: unknown (no systemd here)"); }
+      break;
+    case "backup":
+      await withLog((log) => console.log(`Saved and checked: ${backup(log, BACKUPS)}`));
+      break;
+    case "review":
+      await withLog(observe);
+      break;
+    case "report":
+      await withLog(writePage);
+      break;
+    case "daily":
+      // Separate steps, so that a used-up plan still leaves a backup and a page.
+      await withLog(async (log) => {
+        for (const step of [() => console.log(`Saved and checked: ${backup(log, BACKUPS)}`), () => observe(log), () => writePage(log)]) {
+          try { await step(); } catch (e) { console.error(`Error: ${(e as Error).message}`); process.exitCode = 1; }
+        }
+      });
       break;
     case "log":
       await withLog((log) => {

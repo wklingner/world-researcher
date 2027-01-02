@@ -9,8 +9,8 @@ test("an agent wakes, reads, posts and takes a note, all on the record", async (
   const s = setup();
   const t = s.board.put({ login: "wklingner", kind: "User" }, "Willkommen.", undefined, "Start");
   s.deps.inference = new ScriptedModel([
-    [["read_thread", { thread_id: t.id }]],
-    [["reply", { thread_id: t.id, body: "Guten Tag." }], ["write_private_note", { text: "Habe gegrüßt." }]],
+    [["read_thread", { thread_id: t.id, page: 1 }]],
+    [["reply", { thread_id: t.id, body: "Guten Tag." }], ["rewrite_notebook", { text: "Habe gegrüßt." }]],
   ]);
   const r = await runCycle(s.deps);
   assert.equal(r.posts, 1);
@@ -23,7 +23,7 @@ test("an agent wakes, reads, posts and takes a note, all on the record", async (
   const next = new ScriptedModel([]);
   const r2 = await runCycle({ ...s.deps, inference: next });
   const wake = JSON.parse(next.requests[0]!.messages[0]!.content as string);
-  assert.equal(wake.your_notes[0].text, "Habe gegrüßt.");
+  assert.equal(wake.your_notebook, "Habe gegrüßt.");
   assert.deepEqual(wake.new_messages, []);
   assert.equal(wake.this_time_you_have.posts, s.config.experiment.constitution.maxPostsPerCycle);
   assert.notEqual(wake.you_were_last_awake, "never");
@@ -46,7 +46,7 @@ test("outsiders are never shown to agents, even when named like one", async () =
   s.board.put({ login: "wklingner", kind: "Bot" }, "GEHEIM falscher Forscher", undefined, "Hi3");
   const t = s.board.put({ login: "wklingner", kind: "User" }, "Echt.", undefined, "Start");
   s.board.put({ login: "stranger", kind: "User" }, "GEHEIM Kommentar", t.id);
-  const model = new ScriptedModel([[["read_thread", { thread_id: t.id }]]]);
+  const model = new ScriptedModel([[["read_thread", { thread_id: t.id, page: 1 }]]]);
   await runCycle({ ...s.deps, inference: model });
   const seen = JSON.stringify(model.requests);
   assert.ok(seen.includes("Echt."));

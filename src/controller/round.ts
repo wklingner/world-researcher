@@ -18,19 +18,22 @@ export type RoundResult = { agentId: string } & ({ ok: true; cycle: Awaited<Retu
  * Wakes every active agent once, one after another, in a new random order each
  * time so that nobody always speaks first. One agent's failure does not stop the others.
  */
-export async function runRound(log: EventLog, config: Config, depsFor: (agentId: string) => CycleDeps): Promise<RoundResult[]> {
+export async function runRound(log: EventLog, config: Config, depsFor: (agentId: string) => CycleDeps,
+  onResult: (r: RoundResult) => void = () => {}): Promise<RoundResult[]> {
   requireRecordedConfig(log, config);
   const order = shuffled(config.experiment.activeAgents);
   log.append("round.started", "system", null, { order });
   const results: RoundResult[] = [];
+  const add = (r: RoundResult) => { results.push(r); onResult(r); };
   for (const agentId of order) {
-    try {
-      results.push({ agentId, ok: true, cycle: await runCycle(depsFor(agentId)) });
-    } catch (e) {
+    let cycle;
+    try { cycle = await runCycle(depsFor(agentId)); } catch (e) {
       const error = (e as Error).message;
       log.append("round.agent_failed", "system", null, { agentId, error });
-      results.push({ agentId, ok: false, error });
+      add({ agentId, ok: false, error });
+      continue;
     }
+    add({ agentId, ok: true, cycle });
   }
   return results;
 }

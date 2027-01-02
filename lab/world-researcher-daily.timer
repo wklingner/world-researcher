@@ -1,0 +1,10 @@
+[Unit]
+Description=Observe the Cultural Intelligence Project once a day
+
+[Timer]
+# The agents never see the results, so this is not an experimental condition.
+OnCalendar=05:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
