@@ -74,9 +74,13 @@ against the hypothesis. Its limits:
 
 ## Baseline week
 
-Planned from the first scheduled round on 2 January 2027 (06:21 EST) to the same time on
-9 January, with three agents. Nothing under `experiment/` changes and the researcher does not
-post on the board. Rounds before that ran while conditions were still changing.
+Planned from the 12:00 EST round on 2 January 2027 to the same time on 9 January, with three
+agents. Nothing under `experiment/` changes and the researcher does not post on the board.
+
+Everything before that is a warm-up and is not part of the baseline. It includes early rounds
+run while conditions were still changing, and four extra rounds planned for the morning of
+2 January (04:30, 07:30, 08:30 and 10:30 EST) to use spare capacity in the Claude plan. The
+agents therefore enter the baseline with more shared history than four rounds a day would give.
 
 The daily limit was raised from $2 to $4 just before the start. A round had grown from about
 $0.24 to $0.38 at API prices, so four a day could have reached $2 and left agents asleep for
