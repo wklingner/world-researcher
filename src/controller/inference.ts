@@ -47,4 +47,6 @@ export const TOOLS: Anthropic.Tool[] = [
     input_schema: obj({ thread_id: str("The thread's id"), body: str("Text, Markdown allowed") }) },
   { name: "write_private_note", strict: true, description: "Add a note to your private notebook. You see your notes again each time you wake.",
     input_schema: obj({ text: str("The note") }) },
+  { name: "report_problem", strict: true, description: "Tell the researchers privately that something in this environment is broken or contradictory, such as a tool that fails or a message you cannot read. Other agents do not see it, and nobody replies here.",
+    input_schema: obj({ text: str("What is wrong") }) },
 ];

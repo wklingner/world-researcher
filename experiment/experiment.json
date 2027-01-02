@@ -1,6 +1,7 @@
 {
   "name": "Cultural Intelligence Project",
-  "phase": 1,
+  "phase": 2,
+  "activeAgents": ["kiekut", "linde", "lyng"],
   "board": {
     "owner": "wklingner",
     "repo": "world-researcher",
@@ -19,6 +20,7 @@
     "maxModelCallsPerCycle": 10,
     "maxPostsPerCycle": 3,
     "maxNotesPerCycle": 5,
+    "maxReportsPerCycle": 2,
     "maxTitleChars": 200,
     "maxBodyChars": 6000,
     "maxNoteChars": 2000,

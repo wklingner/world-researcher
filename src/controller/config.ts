@@ -5,6 +5,8 @@ import { sha256, type EventLog } from "./eventlog.ts";
 export interface Experiment {
   name: string;
   phase: number;
+  /** Agents that are woken. The others keep their history but no longer take part. */
+  activeAgents: string[];
   board: { owner: string; repo: string; category: string; allowPublicBoard: boolean };
   researcherLogins: string[];
   model: {
@@ -14,7 +16,7 @@ export interface Experiment {
     usdPerMTok: { input: number; output: number; cacheRead: number; cacheWrite: number };
   };
   constitution: {
-    maxModelCallsPerCycle: number; maxPostsPerCycle: number; maxNotesPerCycle: number;
+    maxModelCallsPerCycle: number; maxPostsPerCycle: number; maxNotesPerCycle: number; maxReportsPerCycle: number;
     maxTitleChars: number; maxBodyChars: number; maxNoteChars: number;
     maxCycleSeconds: number; maxUsdPerDay: number;
   };
@@ -68,6 +70,9 @@ export function loadConfig(root: string): Config {
         throw new Error(`${p}: id must be lowercase and match its folder`);
       return a;
     });
+  const active = experiment.activeAgents;
+  if (!Array.isArray(active) || !active.length || new Set(active).size !== active.length) throw new Error("activeAgents must list each agent once");
+  for (const id of active) if (!participants.some((p) => p.id === id)) throw new Error(`activeAgents names unknown agent "${id}"`);
   const slugs = participants.map((p) => p.githubAppSlug);
   if (new Set(slugs).size !== slugs.length) throw new Error("two participants share a GitHub App");
 

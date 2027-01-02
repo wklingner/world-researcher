@@ -32,6 +32,7 @@ export class ScriptedModel implements Inference {
 
 export function setup(turns: Call[][] = [], outputTokens?: number) {
   const config = loadConfig(ROOT);
+  config.experiment.activeAgents = ["probe"];
   const agent = config.participants.find((p) => p.id === "probe")!;
   const log = new EventLog(":memory:");
   const board = new MemoryBoard(agent.githubAppSlug);

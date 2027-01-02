@@ -38,12 +38,13 @@ systemctl --user daemon-reload
 
 cat <<MSG
 
-Ready. By hand:
-  a) Fill in .env (docs/SETUP.md says where each value comes from)
-  b) Check everything:   npm run cip -- doctor --agent probe
-  c) One supervised run: npm run cip -- cycle --agent probe
-  d) Start the schedule: sudo loginctl enable-linger $USER
-                         systemctl --user enable --now world-researcher.timer
+Ready. By hand (docs/SETUP.md explains each step):
+  a) Claude token into .env:   claude setup-token
+  b) For each new agent:       bash lab/add-agent.sh ID
+  c) Check everything:         npm run cip -- doctor
+  d) After changed conditions: npm run cip -- accept-config --reason "why"
+  e) One supervised round:     npm run cip -- round
+  f) Start the schedule:       systemctl --user enable --now world-researcher.timer
 Watch: journalctl --user -u world-researcher -f
 Stop:  systemctl --user disable --now world-researcher.timer
 MSG

@@ -1,5 +1,5 @@
 import type { Author, BoardMessage } from "../board/board.ts";
-import type { Config } from "./config.ts";
+import type { Config, Participant } from "./config.ts";
 import { sha256, type EventLog } from "./eventlog.ts";
 
 export type Sender = { kind: "agent" | "researcher"; name: string };
@@ -21,6 +21,18 @@ export function recordedMessages(log: EventLog): (BoardMessage & { sender: Sende
   for (const e of log.events({ types: ["board.observed", "post.published"] }))
     if (!seen.has(e.payload.message.id)) seen.set(e.payload.message.id, { ...e.payload.message, sender: e.payload.sender });
   return [...seen.values()];
+}
+
+/**
+ * The board as one agent sees it. Threads the test agent took part in belong to
+ * testing, so participants never see them.
+ */
+export function visibleMessages(log: EventLog, config: Config, agent: Participant) {
+  const all = recordedMessages(log);
+  if (agent.role === "test") return all;
+  const testers = new Set(config.participants.filter((p) => p.role === "test").map((p) => p.id));
+  const testThreads = new Set(all.filter((m) => m.sender.kind === "agent" && testers.has(m.sender.name)).map((m) => m.threadId));
+  return all.filter((m) => !testThreads.has(m.threadId));
 }
 
 /** Compares GitHub with the log: records new, excluded, altered and missing messages. */

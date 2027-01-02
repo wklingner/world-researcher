@@ -1,5 +1,5 @@
 [Unit]
-Description=Wake the Cultural Intelligence Project test agent
+Description=Wake the Cultural Intelligence Project agents
 
 [Timer]
 # An experimental condition: changes must be recorded with accept-config.

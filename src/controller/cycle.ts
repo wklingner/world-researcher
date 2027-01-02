@@ -7,7 +7,7 @@ import { requireRecordedConfig, type Config, type Participant } from "./config.t
 import type { EventLog } from "./eventlog.ts";
 import type { Inference } from "./inference.ts";
 import type { Sandbox } from "./sandbox.ts";
-import { recordedMessages, syncBoard } from "./view.ts";
+import { syncBoard, visibleMessages } from "./view.ts";
 
 export interface CycleDeps {
   log: EventLog; config: Config; agentId: string; board: Board; inference: Inference; sandbox: Sandbox;
@@ -15,8 +15,8 @@ export interface CycleDeps {
 }
 
 /** What the agent sees when it wakes: its notes, thread overview, and messages new to it. */
-export function wakeup(log: EventLog, agent: Participant, now = new Date()) {
-  const messages = recordedMessages(log);
+export function wakeup(log: EventLog, config: Config, agent: Participant, now = new Date()) {
+  const messages = visibleMessages(log, config, agent);
   const delivered = new Set(
     log.events({ types: ["cycle.completed"], actor: agent.id }).flatMap((e) => e.payload.delivered as string[]));
   const fresh = messages.filter((m) => !delivered.has(m.id) && m.sender.name !== agent.id);
@@ -25,8 +25,15 @@ export function wakeup(log: EventLog, agent: Participant, now = new Date()) {
     messages: messages.filter((m) => m.threadId === t.id).length,
   }));
   const notes = log.events({ types: ["note.written"], actor: agent.id }).map((e) => ({ at: e.ts, text: e.payload.text }));
+  const l = config.experiment.constitution;
   const text = JSON.stringify({
-    now: now.toISOString(), your_name: agent.id, your_notes: notes, threads,
+    now: now.toISOString(),
+    you_were_last_awake: log.events({ types: ["cycle.completed"], actor: agent.id }).at(-1)?.ts ?? "never",
+    this_time_you_have: {
+      posts: l.maxPostsPerCycle, notes: l.maxNotesPerCycle, turns: l.maxModelCallsPerCycle, minutes: Math.floor(l.maxCycleSeconds / 60),
+      characters_per_post: l.maxBodyChars, characters_per_note: l.maxNoteChars,
+    },
+    your_name: agent.id, your_notes: notes, threads,
     new_messages: fresh.map((m) => ({ thread_id: m.threadId, thread_title: m.threadTitle, ...forAgent(m) })),
   }, null, 1);
   return { text, delivered: fresh.map((m) => m.id) };
@@ -43,6 +50,7 @@ export async function runCycle(d: CycleDeps) {
   const { log, config, board, sandbox } = d;
   const agent = config.participants.find((p) => p.id === d.agentId);
   if (!agent) throw new Error(`unknown agent "${d.agentId}"`);
+  if (!config.experiment.activeAgents.includes(agent.id)) throw new Error(`"${agent.id}" is not active (see activeAgents in experiment.json)`);
   requireRecordedConfig(log, config);
 
   const status = await board.connect();
@@ -59,7 +67,7 @@ export async function runCycle(d: CycleDeps) {
     const snapshot = await board.readAll();
     for (const w of snapshot.warnings) log.append("board.warning", "board", runId, { warning: w });
     syncBoard(log, config, runId, snapshot.messages);
-    const wake = wakeup(log, agent);
+    const wake = wakeup(log, config, agent);
     const broker = new Broker({ log, config, agent, runId, board, inference: d.inference, system: config.systemPrompt(agent.id) });
     const outcome = await converse(sandbox, broker, wake.text, config.experiment.constitution.maxCycleSeconds);
     // Nothing counts as delivered if the model never ran, e.g. when the budget was already spent.

@@ -3,7 +3,7 @@ import type { Board } from "../board/board.ts";
 import type { Config, Participant } from "./config.ts";
 import type { EventLog } from "./eventlog.ts";
 import { TOOLS, usd, type Inference, type Message, type MessageParam } from "./inference.ts";
-import { recordedMessages } from "./view.ts";
+import { visibleMessages, type recordedMessages } from "./view.ts";
 
 /** A request the constitution does not allow. The reason is returned to the agent. */
 export class Denied extends Error {
@@ -29,7 +29,7 @@ export const spentToday = (log: EventLog, now = new Date()) =>
  * one cycle, so identity comes from the connection, never from what is said on it.
  */
 export class Broker {
-  readonly stats = { modelCalls: 0, posts: 0, notes: 0, denied: 0, usd: 0, lastStop: "" };
+  readonly stats = { modelCalls: 0, posts: 0, notes: 0, reports: 0, denied: 0, usd: 0, lastStop: "" };
   private history: MessageParam[] = [];
   private pending = new Map<string, Anthropic.ToolUseBlock>();
   private readonly d: {
@@ -39,6 +39,12 @@ export class Broker {
   constructor(deps: Broker["d"]) { this.d = deps; }
 
   private get limits() { return this.d.config.experiment.constitution; }
+  /** What the agent can still do before it goes back to sleep. */
+  remaining() {
+    const l = this.limits, s = this.stats;
+    return { posts: l.maxPostsPerCycle - s.posts, notes: l.maxNotesPerCycle - s.notes, turns: l.maxModelCallsPerCycle - s.modelCalls };
+  }
+
   private record(type: string, payload: unknown) { return this.d.log.append(type, this.d.agent.id, this.d.runId, payload); }
 
   private async guard<T>(action: string, fn: () => Promise<T>): Promise<T> {
@@ -101,7 +107,7 @@ export class Broker {
       };
       const thread = () => {
         const id = text("thread_id");
-        const msgs = recordedMessages(this.d.log).filter((m) => m.threadId === id);
+        const msgs = visibleMessages(this.d.log, this.d.config, this.d.agent).filter((m) => m.threadId === id);
         if (!msgs.length) throw new Denied("known-thread", "there is no thread with that id");
         return { id, msgs };
       };
@@ -110,14 +116,21 @@ export class Broker {
         case "read_thread": {
           const { id, msgs } = thread();
           this.record("thread.read", { threadId: id, messages: msgs.length });
-          return JSON.stringify({ title: msgs[0]!.threadTitle, messages: msgs.map(forAgent) });
+          return this.answer({ title: msgs[0]!.threadTitle, messages: msgs.map(forAgent) });
         }
         case "write_private_note": {
           const note = text("text", this.limits.maxNoteChars);
           if (this.stats.notes >= this.limits.maxNotesPerCycle) throw new Denied("maxNotesPerCycle", "no notes left in this cycle");
           this.stats.notes++;
           this.record("note.written", { text: note });
-          return "Saved.";
+          return this.answer({ saved: true });
+        }
+        case "report_problem": {
+          const report = text("text", this.limits.maxNoteChars);
+          if (this.stats.reports >= this.limits.maxReportsPerCycle) throw new Denied("maxReportsPerCycle", "no reports left in this cycle");
+          this.stats.reports++;
+          this.record("problem.reported", { text: report });
+          return this.answer({ reported: true });
         }
         case "start_discussion": {
           const title = publishable(text("title", this.limits.maxTitleChars));
@@ -135,6 +148,8 @@ export class Broker {
     });
   }
 
+  private answer(result: object) { return JSON.stringify({ ...result, you_have_left: this.remaining() }); }
+
   private async publish(toolUseId: string, content: object, send: () => ReturnType<Board["reply"]>) {
     if (this.stats.posts >= this.limits.maxPostsPerCycle) throw new Denied("maxPostsPerCycle", "no posts left in this cycle");
     this.stats.posts++;
@@ -143,7 +158,7 @@ export class Broker {
     try {
       const message = await send();
       this.record("post.published", { toolUseId, message, sender: { kind: "agent", name: this.d.agent.id } });
-      return JSON.stringify({ published: true, thread_id: message.threadId });
+      return this.answer({ published: true, thread_id: message.threadId });
     } catch (e) {
       this.record("post.failed", { toolUseId, error: String(e) });
       throw new Error("the board could not confirm this post; do not send it again in this cycle");

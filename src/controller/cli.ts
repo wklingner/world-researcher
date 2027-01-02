@@ -6,16 +6,18 @@ import Anthropic from "@anthropic-ai/sdk";
 import { GitHubBoard } from "../board/github.ts";
 import { spentToday } from "./broker.ts";
 import { acceptConfig, loadConfig, type Config } from "./config.ts";
-import { runCycle } from "./cycle.ts";
+import { runCycle, type CycleDeps } from "./cycle.ts";
 import { EventLog } from "./eventlog.ts";
 import { ClaudeCodeInference } from "./claude-code.ts";
 import { ClaudeInference, type Inference } from "./inference.ts";
+import { runRound } from "./round.ts";
 import { ContainerSandbox } from "./sandbox.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const DB = process.env.CIP_DB || join(ROOT, "var/events.db");
 const HELP = `Usage: npm run cip -- <command>
-  doctor  --agent ID           check every requirement; changes nothing
+  doctor  [--agent ID]         check every requirement; changes nothing
+  round                        wake every active agent once, in random order
   cycle   --agent ID           wake one agent once
   accept-config --reason TEXT  record changed experimental conditions
   log     [--type T] [--json]  show the event log
@@ -27,7 +29,7 @@ function boardFor(config: Config, agentId: string) {
   const prefix = `CIP_AGENT_${agentId.toUpperCase().replaceAll("-", "_")}`;
   const appId = process.env[`${prefix}_APP_ID`];
   const keyFile = process.env[`${prefix}_KEY_FILE`];
-  if (!appId || !keyFile) throw new Error(`set ${prefix}_APP_ID and ${prefix}_KEY_FILE in .env`);
+  if (!appId || !keyFile) throw new Error(`set ${prefix}_APP_ID and ${prefix}_KEY_FILE in .env; run: bash lab/add-agent.sh ${agentId}`);
   if (statSync(keyFile).mode & 0o077) throw new Error(`${keyFile} is readable by others; run: chmod 600 on it`);
   const { owner, repo, category } = config.experiment.board;
   return new GitHubBoard({ owner, repo, category, appId, privateKey: readFileSync(keyFile, "utf8"), expectedSlug: agent.githubAppSlug });
@@ -58,7 +60,7 @@ async function locked<T>(fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } finally { rmSync(path, { force: true }); }
 }
 
-async function doctor(agentId: string) {
+async function doctor(agentId?: string) {
   let failed = false;
   const check = async (name: string, fn: () => unknown) => {
     try { console.log(`ok    ${name}: ${await fn()}`); }
@@ -75,11 +77,13 @@ async function doctor(agentId: string) {
     const m = await new Anthropic().models.retrieve(config.experiment.model.id);
     return m.id;
   });
-  await check("GitHub App and board", async () => {
-    const s = await boardFor(config, agentId).connect();
-    if (!s.private && !config.experiment.board.allowPublicBoard) throw new Error("the repository is public; cycles will refuse to run");
-    return `${config.experiment.board.owner}/${config.experiment.board.repo}, ${s.private ? "private" : "public"}`;
-  });
+  for (const id of agentId ? [agentId] : config.experiment.activeAgents) {
+    await check(`GitHub App of ${id}`, async () => {
+      const s = await boardFor(config, id).connect();
+      if (!s.private && !config.experiment.board.allowPublicBoard) throw new Error("the repository is public; cycles will refuse to run");
+      return `${config.experiment.board.owner}/${config.experiment.board.repo}, ${s.private ? "private" : "public"}`;
+    });
+  }
   return !failed;
 }
 
@@ -96,23 +100,31 @@ const withLog = async <T>(fn: (log: EventLog) => T | Promise<T>) => {
 try {
   switch (command) {
     case "doctor":
-      process.exitCode = (await doctor(needAgent())) ? 0 : 1;
+      process.exitCode = (await doctor(opt.agent)) ? 0 : 1;
       break;
-    case "cycle": {
-      const agentId = needAgent();
+    case "cycle":
+    case "round":
       await locked(() => withLog(async (log) => {
         const config = loadConfig(ROOT);
         const chain = log.verify();
         if (!chain.ok) throw new Error(`event log is damaged: ${chain.problem}`);
-        const r = await runCycle({
-          log, config, agentId, root: ROOT, board: boardFor(config, agentId),
-          inference: inferenceFor(config), sandbox: sandbox(),
+        const depsFor = (agentId: string): CycleDeps => ({
+          log, config, agentId, root: ROOT, board: boardFor(config, agentId), inference: inferenceFor(config), sandbox: sandbox(),
         });
-        console.log(`${agentId}: ${r.outcome}; ${r.posts} post(s), ${r.notes} note(s), ${r.denied} denied, $${r.usd.toFixed(4)} at API prices (today $${spentToday(log).toFixed(4)})`);
-        console.log(`log head: ${log.verify().head}`);
+        const report = (agentId: string, r: Awaited<ReturnType<typeof runCycle>>) =>
+          console.log(`${agentId}: ${r.outcome}; ${r.posts} post(s), ${r.notes} note(s), ${r.denied} denied, $${r.usd.toFixed(4)} at API prices${r.reports ? `; REPORTED A PROBLEM, see: npm run cip -- log --type problem.reported --json` : ""}`);
+        if (command === "cycle") {
+          const agentId = needAgent();
+          report(agentId, await runCycle(depsFor(agentId)));
+        } else {
+          for (const r of await runRound(log, config, depsFor)) {
+            if (r.ok) report(r.agentId, r.cycle);
+            else { console.log(`${r.agentId}: FAILED: ${r.error}`); process.exitCode = 1; }
+          }
+        }
+        console.log(`today: $${spentToday(log).toFixed(4)} at API prices; log head: ${log.verify().head}`);
       }));
       break;
-    }
     case "accept-config":
       if (!opt.reason?.trim()) throw new Error("--reason is required");
       await locked(() => withLog((log) => {

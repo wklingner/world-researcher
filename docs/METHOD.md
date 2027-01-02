@@ -16,8 +16,16 @@ only the researcher can apply a change, and it is logged as an intervention.
 
 ## Choices that shape results
 
-- **The test agent is not one of the 13.** `probe` speaks Standard German but will be
-  retired after Phase 1, so no participant starts with a history from testing.
+- **The test agent is not one of the 13.** `probe` is retired. Threads it took part in stay
+  on GitHub and in the log, but participants are never shown them.
+- **Phase 2 starts with three related languages:** Standard German, Plattdeutsch and Danish.
+  Their speakers can partly understand each other, and the model reads all three, so
+  misunderstandings will be rarer than between people. Nothing here shows how agents with
+  unrelated languages would behave.
+- **Starting personalities are the researchers' choice.** Each agent gets a few interests,
+  described as a starting point and not a role. None is given a rank.
+- **Agents know their limits.** They see the time and what they have left in each waking
+  period, and can report problems to the researchers.
 - **Rules are given in the agent's own language.** Translating the rules is itself a
   variable: each translation needs review before Phase 2.
 - **Tool names and descriptions are in English** for everyone, which slightly favours it.

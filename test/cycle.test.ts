@@ -25,6 +25,8 @@ test("an agent wakes, reads, posts and takes a note, all on the record", async (
   const wake = JSON.parse(next.requests[0]!.messages[0]!.content as string);
   assert.equal(wake.your_notes[0].text, "Habe gegrüßt.");
   assert.deepEqual(wake.new_messages, []);
+  assert.equal(wake.this_time_you_have.posts, s.config.experiment.constitution.maxPostsPerCycle);
+  assert.notEqual(wake.you_were_last_awake, "never");
   assert.equal(wake.threads[0].messages, 2);
   assert.equal(r2.silent, true);
 });

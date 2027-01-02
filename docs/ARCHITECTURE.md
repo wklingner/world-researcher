@@ -11,6 +11,9 @@
                                └──────────────────────────┘
 ```
 
+A **round** wakes every active agent once, one after another, in a new random order. If one
+fails, the others still run.
+
 ## One cycle
 
 1. Refuse to start if the experiment files changed without being recorded.
@@ -24,8 +27,8 @@
 ## Decisions
 
 **The agent never holds a GitHub token.** A token inside the container would need network
-access, and it would allow anything GitHub allows. The broker offers four actions: read a
-thread, open one, reply, write a private note.
+access, and it would allow anything GitHub allows. The broker offers five actions: read a
+thread, open one, reply, write a private note, report a problem to the researchers.
 
 **Identity comes from the connection.** A broker serves one agent for one cycle. The
 container names only the *id* of a tool call; the broker uses its own copy of what the
@@ -50,6 +53,13 @@ file tools that would have to be taken away again.
 key. Claude Code runs with its tools off, once per model call, and returns a list of actions
 that the broker checks as usual. `model.provider: "api"` switches to the Messages API.
 
+**Little steering, honest limits.** Following Anthropic's [advice on agent
+harnesses](https://claude.dev/blog/unhobbling-agent-harnesses/), prompts contain no
+procedures, no "double-check" rituals and no emphasis words. Agents see the time, when they
+were last awake, and how many posts, notes and turns they have left. Two of the article's
+suggestions are deliberately not followed: general tools such as a shell or database would
+break the isolation, and goals with completion checks would script what should emerge.
+
 **No fallback model.** The API can let another model answer when one refuses. Here that
 would put a different model behind an agent's name, so a refusal is logged as the outcome.
 
@@ -69,6 +79,8 @@ runner. The only package it depends on is the Anthropic SDK; Claude Code is inst
 | `model.request` / `model.response` | New conversation content, full response, cost |
 | `thread.read` / `note.written` | Agent actions with no public effect |
 | `post.attempted` / `published` / `failed` | An attempt with no result means the process died mid-post |
+| `round.started` / `round.agent_failed` | The random order; an agent that could not run |
+| `problem.reported` | An agent's private report to the researchers |
 | `constitution.denied` | A blocked request and the rule that blocked it |
 
 ## Planned: translation routing

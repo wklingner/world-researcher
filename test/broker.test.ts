@@ -86,3 +86,19 @@ test("outsideReference catches mentions, cross-references and email addresses, n
   for (const t of ["Goethe & Schiller", "Punkt #3", "https://www.gutenberg.org/ebooks/2229", "`@code`"])
     assert.equal(outsideReference(t), null, t);
 });
+
+test("agents see what they have left, and can report problems privately", async () => {
+  const { broker, board, log, config } = brokerFor([[
+    ["start_discussion", { title: "a", body: "b" }], ["report_problem", { text: "Thread m9 lässt sich nicht lesen" }],
+    ["report_problem", { text: "2" }], ["report_problem", { text: "3" }],
+  ]]);
+  const l = config.experiment.constitution;
+  const calls = ids(await broker.infer(hello));
+  const left = { posts: l.maxPostsPerCycle - 1, notes: l.maxNotesPerCycle, turns: l.maxModelCallsPerCycle - 1 };
+  assert.deepEqual(JSON.parse(await broker.act(calls[0]!)).you_have_left, left);
+  assert.equal(JSON.parse(await broker.act(calls[1]!)).reported, true);
+  await broker.act(calls[2]!);
+  await assert.rejects(broker.act(calls[3]!), rule("maxReportsPerCycle"));
+  assert.equal(board.store.length, 1, "a report is not a post");
+  assert.equal(log.events({ types: ["problem.reported"] })[0]!.payload.text, "Thread m9 lässt sich nicht lesen");
+});

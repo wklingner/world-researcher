@@ -1,0 +1,36 @@
+import { randomInt } from "node:crypto";
+import { requireRecordedConfig, type Config } from "./config.ts";
+import { runCycle, type CycleDeps } from "./cycle.ts";
+import type { EventLog } from "./eventlog.ts";
+
+export function shuffled<T>(items: readonly T[]): T[] {
+  const a = [...items];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+export type RoundResult = { agentId: string } & ({ ok: true; cycle: Awaited<ReturnType<typeof runCycle>> } | { ok: false; error: string });
+
+/**
+ * Wakes every active agent once, one after another, in a new random order each
+ * time so that nobody always speaks first. One agent's failure does not stop the others.
+ */
+export async function runRound(log: EventLog, config: Config, depsFor: (agentId: string) => CycleDeps): Promise<RoundResult[]> {
+  requireRecordedConfig(log, config);
+  const order = shuffled(config.experiment.activeAgents);
+  log.append("round.started", "system", null, { order });
+  const results: RoundResult[] = [];
+  for (const agentId of order) {
+    try {
+      results.push({ agentId, ok: true, cycle: await runCycle(depsFor(agentId)) });
+    } catch (e) {
+      const error = (e as Error).message;
+      log.append("round.agent_failed", "system", null, { agentId, error });
+      results.push({ agentId, ok: false, error });
+    }
+  }
+  return results;
+}

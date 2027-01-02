@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { ClaudeCodeInference } from "../src/controller/claude-code.ts";
 import { loadConfig } from "../src/controller/config.ts";
-import { runCycle } from "../src/controller/cycle.ts";
+import { MemoryBoard } from "../src/board/memory.ts";
+import { runRound } from "../src/controller/round.ts";
 import { TOOLS } from "../src/controller/inference.ts";
 import { ROOT, setup } from "./helpers.ts";
 
@@ -50,14 +51,17 @@ test("Claude Code adds nothing personal to what the model is sent", { skip: inst
 
 // Uses a real login and its limits: CIP_LIVE_HOME=$HOME npm test
 const live = process.env.CIP_LIVE_HOME;
-test("a real model can run a cycle through Claude Code", { skip: live ? false : "set CIP_LIVE_HOME to run" }, async () => {
+test("real models can hold a round through Claude Code", { skip: live ? false : "set CIP_LIVE_HOME to run" }, async () => {
   const s = setup();
-  s.board.put({ login: "wklingner", kind: "User" }, "Willkommen! Antworte bitte kurz in diesem Thema und mach dir eine private Notiz.", undefined, "Start");
-  const inference = new ClaudeCodeInference(config.experiment.model, mkdtempSync(join(tmpdir(), "cip-live-")),
+  const society = loadConfig(ROOT);
+  const inference = new ClaudeCodeInference(society.experiment.model, mkdtempSync(join(tmpdir(), "cip-live-")),
     { HOME: live!, USER: userInfo().username, CLAUDE_CONFIG_DIR: undefined });
-  const r = await runCycle({ ...s.deps, inference });
-  console.log(JSON.stringify(r), JSON.stringify(s.board.store.slice(1).map((m) => [m.threadTitle, m.body])),
-    JSON.stringify(s.log.events({ types: ["note.written"] }).map((e) => e.payload)));
-  assert.equal(r.outcome, "end_turn");
-  assert.ok(r.posts >= 1 && r.modelCalls >= 2);
+  const results = await runRound(s.log, society, (agentId) => ({
+    ...s.deps, config: society, agentId, inference,
+    board: new MemoryBoard(society.participants.find((p) => p.id === agentId)!.githubAppSlug, s.board.store),
+  }));
+  for (const r of results) console.log(JSON.stringify(r));
+  for (const m of s.board.store) console.log(`[${m.id} in ${m.threadId}] ${m.author.login} | ${m.threadTitle} | ${m.body}`);
+  for (const e of s.log.events({ types: ["note.written", "problem.reported", "constitution.denied"] })) console.log(e.actor, e.type, JSON.stringify(e.payload));
+  assert.ok(results.every((r) => r.ok));
 });
