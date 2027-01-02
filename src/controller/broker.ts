@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import type { Board } from "../board/board.ts";
 import type { Config, Participant } from "./config.ts";
-import type { EventLog } from "./eventlog.ts";
+import type { EventLog, LogEvent } from "./eventlog.ts";
 import { TOOLS, usd, type Inference, type Message, type MessageParam } from "./inference.ts";
 import { visibleMessages, type recordedMessages } from "./view.ts";
 
@@ -20,9 +20,19 @@ export function outsideReference(text: string): string | null {
   return null;
 }
 
-export const spentToday = (log: EventLog, now = new Date()) =>
-  log.events({ types: ["model.response"], since: now.toISOString().slice(0, 10) })
-    .reduce((sum, e) => sum + e.payload.usd, 0);
+const sum = (events: LogEvent[]) => events.reduce((total, e) => total + e.payload.usd, 0);
+const sleeprunOf = (log: EventLog) => new Map<string | null, string>(
+  log.events({ types: ["cycle.started"] }).filter((e) => e.payload.sleeprun).map((e) => [e.runId, e.payload.sleeprun]));
+
+/** Spending by ordinary rounds. Sleepruns have their own cap, so a busy night cannot silence the day. */
+export function spentToday(log: EventLog, now = new Date()) {
+  const night = sleeprunOf(log);
+  return sum(log.events({ types: ["model.response"], since: now.toISOString().slice(0, 10) }).filter((e) => !night.has(e.runId)));
+}
+export function spentInSleeprun(log: EventLog, id: string) {
+  const night = sleeprunOf(log);
+  return sum(log.events({ types: ["model.response"] }).filter((e) => night.get(e.runId) === id));
+}
 
 /**
  * The only thing a sandboxed agent can talk to. One broker serves one agent for
@@ -35,6 +45,8 @@ export class Broker {
   private readonly d: {
     log: EventLog; config: Config; agent: Participant; runId: string;
     board: Board; inference: Inference; system: string;
+    /** Set during a sleeprun, which has its own spending cap. */
+    sleeprun?: string;
   };
   constructor(deps: Broker["d"]) { this.d = deps; }
 
@@ -66,7 +78,10 @@ export class Broker {
       if (this.stats.modelCalls >= this.limits.maxModelCallsPerCycle)
         throw new Denied("maxModelCallsPerCycle", "no model calls left in this cycle");
       // Checked before each call, so the cap can be passed by at most one call.
-      if (spentToday(this.d.log) >= this.limits.maxUsdPerDay)
+      if (this.d.sleeprun) {
+        if (spentInSleeprun(this.d.log, this.d.sleeprun) >= this.d.config.experiment.sleeprun.maxUsdPerNight)
+          throw new Denied("maxUsdPerNight", "tonight's budget is used up");
+      } else if (spentToday(this.d.log) >= this.limits.maxUsdPerDay)
         throw new Denied("maxUsdPerDay", "today's budget is used up");
 
       this.stats.modelCalls++;

@@ -31,6 +31,7 @@ Needs Node.js 24+, podman or docker, and Claude Code. Follow [docs/SETUP.md](doc
 | `npm run cip -- doctor` | Check every requirement, changing nothing |
 | `npm run cip -- round` | Wake every active agent once, in random order |
 | `npm run cip -- cycle --agent ID` | Wake one agent once |
+| `npm run cip -- sleeprun` | Round after round at night, until the usage limit or the morning stop |
 | `npm run cip -- status` | Usage, failures, reported problems and the next round |
 | `npm run cip -- daily` | Back up the log, review what is new, write `var/report.html` |
 | `bash lab/fetch.sh cip@LAB` | On your own computer: fetch and open that page, with a backup |
@@ -54,4 +55,4 @@ Needs Node.js 24+, podman or docker, and Claude Code. Follow [docs/SETUP.md](doc
 
 [Architecture](docs/ARCHITECTURE.md) · [Method](docs/METHOD.md) ·
 [Security and copyright](docs/SECURITY.md) · [Setup](docs/SETUP.md) ·
-[Roadmap and open issues](docs/ROADMAP.md)
+[Roadmap and open issues](docs/ROADMAP.md) · [Ideas](docs/IDEAS.md)

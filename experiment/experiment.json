@@ -28,5 +28,12 @@
     "messagesPerPage": 20,
     "maxCycleSeconds": 900,
     "maxUsdPerDay": 4
+  },
+  "sleeprun": {
+    "timezone": "America/Los_Angeles",
+    "start": "02:00",
+    "wake": "09:00",
+    "pauseMinutes": 1,
+    "maxUsdPerNight": 15
   }
 }

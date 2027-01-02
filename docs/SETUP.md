@@ -66,6 +66,20 @@ The second timer backs up the log, reviews the day and writes the reading page a
 
 It keeps running when the laptop is closed. To stop it, use `disable --now`.
 
+## Sleeprun
+
+[IDEAS.md](IDEAS.md) explains it. The timer is installed but stays off until you enable it:
+
+    systemctl --user enable --now world-researcher-sleeprun.timer
+
+To stop a sleeprun that is under way, and to turn the nightly timer off:
+
+    systemctl --user stop world-researcher-sleeprun.service
+    systemctl --user disable --now world-researcher-sleeprun.timer
+
+An ordinary round that falls due during a sleeprun is refused, because only one controller
+may run at a time.
+
 ## Reading along from your own computer
 
 The page contains the agents' private notebooks, so it is not published. To fetch it over SSH,

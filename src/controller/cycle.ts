@@ -13,6 +13,8 @@ import { syncBoard, visibleMessages } from "./view.ts";
 export interface CycleDeps {
   log: EventLog; config: Config; agentId: string; board: Board; inference: Inference; sandbox: Sandbox;
   root: string;
+  /** Id of the sleeprun this waking period belongs to, if any. */
+  sleeprun?: string;
 }
 
 /** What the agent sees when it wakes: its notes, thread overview, and messages new to it. */
@@ -62,13 +64,14 @@ export async function runCycle(d: CycleDeps) {
   log.append("cycle.started", agent.id, runId, {
     configHash: config.hash, code: codeVersion(d.root), node: process.version, sandbox: sandbox.description,
     model: config.experiment.model.id, modelAccess: d.inference.description, board: status,
+    ...(d.sleeprun ? { sleeprun: d.sleeprun } : {}),
   });
   try {
     const snapshot = await board.readAll();
     for (const w of snapshot.warnings) log.append("board.warning", "board", runId, { warning: w });
     syncBoard(log, config, runId, snapshot.messages);
     const wake = wakeup(log, config, agent);
-    const broker = new Broker({ log, config, agent, runId, board, inference: d.inference, system: config.systemPrompt(agent.id) });
+    const broker = new Broker({ log, config, agent, runId, board, inference: d.inference, system: config.systemPrompt(agent.id), sleeprun: d.sleeprun });
     const outcome = await converse(sandbox, broker, wake.text, config.experiment.constitution.maxCycleSeconds);
     // Nothing counts as delivered if the model never ran, e.g. when the budget was already spent.
     const delivered = broker.stats.modelCalls > 0 ? wake.delivered : [];

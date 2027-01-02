@@ -14,6 +14,7 @@
 - [x] First live cycle on GitHub
 - [x] One private test round with three agents: about $0.19 at API prices
 - [ ] A week of rounds with three agents, and the share of the Claude plan they use
+- [ ] After the baseline: weeks of sleepruns, compared with it (IDEAS.md)
 - [ ] An approved way to pay for 13 participants and translators
 - [ ] Speakers' review of rules and prompts, above all Plattdeutsch, Cantonese and Swahili
 - [ ] Decide the starting variety of Arabic and the written conventions for Mandarin and Cantonese

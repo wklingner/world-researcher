@@ -19,15 +19,22 @@ export type RoundResult = { agentId: string } & ({ ok: true; cycle: Awaited<Retu
  * time so that nobody always speaks first. One agent's failure does not stop the others.
  */
 export async function runRound(log: EventLog, config: Config, depsFor: (agentId: string) => CycleDeps,
-  onResult: (r: RoundResult) => void = () => {}): Promise<RoundResult[]> {
+  onResult: (r: RoundResult) => void = () => {},
+  /** During a sleeprun: its id, and a check before each agent for a reason to stop. */
+  night?: { sleeprun: string; stopReason: () => string | null }): Promise<RoundResult[]> {
   requireRecordedConfig(log, config);
   const order = shuffled(config.experiment.activeAgents);
-  log.append("round.started", "system", null, { order });
+  log.append("round.started", "system", null, { order, ...(night ? { sleeprun: night.sleeprun } : {}) });
   const results: RoundResult[] = [];
   const add = (r: RoundResult) => { results.push(r); onResult(r); };
-  for (const agentId of order) {
+  for (const [i, agentId] of order.entries()) {
+    const reason = night?.stopReason();
+    if (reason) {
+      log.append("round.cut_short", "system", null, { reason, notWoken: order.slice(i) });
+      break;
+    }
     let cycle;
-    try { cycle = await runCycle(depsFor(agentId)); } catch (e) {
+    try { cycle = await runCycle({ ...depsFor(agentId), sleeprun: night?.sleeprun }); } catch (e) {
       const error = (e as Error).message;
       log.append("round.agent_failed", "system", null, { agentId, error });
       add({ agentId, ok: false, error });

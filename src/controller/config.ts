@@ -22,6 +22,8 @@ export interface Experiment {
     messagesPerPage: number;
     maxCycleSeconds: number; maxUsdPerDay: number;
   };
+  /** Nightly run of round after round. Times are in `timezone`; see sleeprun.ts. */
+  sleeprun: { timezone: string; start: string; wake: string; pauseMinutes: number; maxUsdPerNight: number };
 }
 
 export interface Participant {
@@ -43,7 +45,7 @@ export interface Config {
 }
 
 /** Files outside experiment/ that also shape the conditions. */
-const EXTRA = ["lab/world-researcher.timer"];
+const EXTRA = ["lab/world-researcher.timer", "lab/world-researcher-sleeprun.timer"];
 
 export function loadConfig(root: string): Config {
   const dir = join(root, "experiment");

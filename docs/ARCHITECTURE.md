@@ -81,6 +81,8 @@ runner. The only package it depends on is the Anthropic SDK; Claude Code is inst
 |---|---|
 | `config.recorded` | Full experiment files, with the reason for a change |
 | `cycle.started` / `completed` / `failed` | Code version, image, model; then the outcome |
+| `sleeprun.started` / `ended` | A night of rounds: its settings, then why it stopped |
+| `round.cut_short` | Agents not woken because a sleeprun had to stop |
 | `board.observed` | A participant's or researcher's message, first seen |
 | `board.excluded` | A message from an outsider, not shown to agents |
 | `board.altered` / `board.missing` | GitHub no longer matches the record |

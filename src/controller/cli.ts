@@ -11,10 +11,11 @@ import { runCycle, type CycleDeps } from "./cycle.ts";
 import { EventLog } from "./eventlog.ts";
 import { ClaudeCodeInference } from "./claude-code.ts";
 import { ClaudeInference, type Inference } from "./inference.ts";
-import { runRound } from "./round.ts";
+import { runRound, type RoundResult } from "./round.ts";
+import { runSleeprun, timeToReview } from "./sleeprun.ts";
 import { backup } from "../observer/backup.ts";
 import { page } from "../observer/page.ts";
-import { review } from "../observer/review.ts";
+import { pending, review } from "../observer/review.ts";
 import { statusReport } from "./status.ts";
 import { ContainerSandbox } from "./sandbox.ts";
 
@@ -24,6 +25,7 @@ const HELP = `Usage: npm run cip -- <command>
   doctor  [--agent ID]         check every requirement; changes nothing
   round                        wake every active agent once, in random order
   cycle   --agent ID           wake one agent once
+  sleeprun                     round after round until the usage limit or the morning stop
   status                       usage, failures, reported problems and the next round
   accept-config --reason TEXT  record changed experimental conditions
   daily                        backup, review and report in one go
@@ -128,6 +130,7 @@ try {
       break;
     case "cycle":
     case "round":
+    case "sleeprun":
       await locked(() => withLog(async (log) => {
         const config = loadConfig(ROOT);
         const chain = log.verify();
@@ -137,15 +140,26 @@ try {
         });
         const report = (agentId: string, r: Awaited<ReturnType<typeof runCycle>>) =>
           console.log(`${agentId}: ${r.outcome}; ${r.posts} post(s), ${r.notes} notebook update(s), ${r.denied} denied, $${r.usd.toFixed(4)} at API prices${r.reports ? `; REPORTED A PROBLEM, see: npm run cip -- log --type problem.reported --json` : ""}`);
-        if (command === "cycle") {
+        const reportRound = (r: RoundResult) => {
+          if (r.ok) return report(r.agentId, r.cycle);
+          console.log(`${r.agentId}: FAILED: ${r.error}`);
+          if (command === "round") process.exitCode = 1;
+        };
+        if (command === "sleeprun") {
+          const r = await runSleeprun({ log, config, depsFor, onResult: reportRound });
+          console.log(`Sleeprun ended: ${r.reason}. ${r.rounds} round(s), ${r.posts} post(s), $${r.usd.toFixed(4)} at API prices`);
+          // The observer catches up while that cannot touch the morning; the rest needs no model.
+          const steps = [() => console.log(`Saved and checked: ${backup(log, BACKUPS)}`), () => writePage(log)];
+          if (!r.wall) steps.unshift(async () => {
+            for (let i = 0; i < 5 && timeToReview(config) && pending(log, config).items.length; i++) await observe(log);
+          });
+          for (const step of steps) try { await step(); } catch (e) { console.error(`Error: ${(e as Error).message}`); }
+        } else if (command === "cycle") {
           const agentId = needAgent();
           report(agentId, await runCycle(depsFor(agentId)));
         } else {
           console.log(`Waking ${config.experiment.activeAgents.length} agents one after another. Each usually takes under a minute.`);
-          await runRound(log, config, depsFor, (r) => {
-            if (r.ok) report(r.agentId, r.cycle);
-            else { console.log(`${r.agentId}: FAILED: ${r.error}`); process.exitCode = 1; }
-          });
+          await runRound(log, config, depsFor, reportRound);
         }
         console.log(`today: $${spentToday(log).toFixed(4)} at API prices; log head: ${log.verify().head}`);
       }));

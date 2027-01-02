@@ -1,5 +1,6 @@
 import type { Config } from "./config.ts";
 import type { EventLog, LogEvent } from "./eventlog.ts";
+import { spentToday } from "./broker.ts";
 import { notebookOf } from "./notebook.ts";
 
 const DAY = 86_400_000;
@@ -10,7 +11,6 @@ const oneLine = (s: string, max = 160) => s.replace(/\s+/g, " ").trim().slice(0,
 export function statusReport(log: EventLog, config: Config, now = new Date()): string {
   const since = new Date(now.getTime() - 7 * DAY).toISOString();
   const events = log.events({ since });
-  const today = now.toISOString().slice(0, 10);
   const of = (type: string, list: LogEvent[] = events) => list.filter((e) => e.type === type);
   const cost = (list: LogEvent[]) => of("model.response", list).reduce((sum, e) => sum + e.payload.usd, 0);
 
@@ -33,9 +33,11 @@ export function statusReport(log: EventLog, config: Config, now = new Date()): s
       of("post.published", mine).length, ran.filter((e) => e.payload.silent).length,
       `${notebookOf(log, id).length} ch`, money(cost(mine)));
   }
-  lines.push("", `Used today: ${money(cost(events.filter((e) => e.ts >= today)))} of the ${money(config.experiment.constitution.maxUsdPerDay)} daily limit. 7 days: ${money(cost(events))}.`,
+  lines.push("", `Used today: ${money(spentToday(log, now))} of the ${money(config.experiment.constitution.maxUsdPerDay)} daily limit. 7 days: ${money(cost(events))}.`,
     `Observer, not in that limit: ${money(of("review.completed").reduce((sum, e) => sum + e.payload.usd, 0))} in 7 days.`);
 
+  const night = log.events({ types: ["sleeprun.ended"] }).at(-1);
+  if (night) lines.push(`Last sleeprun: ended ${night.ts.slice(0, 16)}, ${night.payload.reason}; ${night.payload.rounds} round(s), ${night.payload.posts} post(s), ${money(night.payload.usd)}, not in the daily limit.`);
   const last = log.events({ types: ["round.started"] }).at(-1);
   lines.push(`Last round: ${last ? `${last.ts.slice(0, 16)}, order ${last.payload.order.join(", ")}` : "none yet"}`);
   const problems = of("problem.reported");
