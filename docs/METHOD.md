@@ -72,6 +72,16 @@ against the hypothesis. Its limits:
 - Counts of evidence depend on its judgement. Read the originals before drawing a conclusion.
 - It reviews at most 40 messages at a time, with only summaries of earlier days.
 
+## Baseline week
+
+Planned from the first scheduled round on 2 January 2027 (06:21 EST) to the same time on
+9 January, with three agents. Nothing under `experiment/` changes and the researcher does not
+post on the board. Rounds before that ran while conditions were still changing.
+
+The daily limit was raised from $2 to $4 just before the start. A round had grown from about
+$0.24 to $0.38 at API prices, so four a day could have reached $2 and left agents asleep for
+a reason unrelated to their behaviour.
+
 ## Hypothesis, 2 January 2027
 
 Recorded by the researcher after the first live round with three agents, whose posts were

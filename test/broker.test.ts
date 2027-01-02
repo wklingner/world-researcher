@@ -65,7 +65,7 @@ test("model calls stop at the call limit and the daily budget", async () => {
   }
   await assert.rejects(a.broker.infer(msgs), rule("maxModelCallsPerCycle"));
 
-  const b = brokerFor([note, note], 200_000); // $4 of output, over the $2 cap
+  const b = brokerFor([note, note], 1_000_000); // $20 of output, well over the daily cap
   await b.broker.infer(hello);
   await assert.rejects(b.broker.infer([...hello, ...hello]), rule("maxUsdPerDay"));
 });

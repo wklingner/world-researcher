@@ -27,6 +27,6 @@
     "maxReportChars": 2000,
     "messagesPerPage": 20,
     "maxCycleSeconds": 900,
-    "maxUsdPerDay": 2
+    "maxUsdPerDay": 4
   }
 }

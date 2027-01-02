@@ -94,7 +94,7 @@ test("a live board refuses an unisolated sandbox, and a public repository unless
 });
 
 test("messages stay unread if the budget ran out before the agent saw them", async () => {
-  const s = setup([], 200_000);
+  const s = setup([], 1_000_000);
   await runCycle(s.deps); // spends more than the daily budget
   s.board.put({ login: "wklingner", kind: "User" }, "Neu", undefined, "N");
   const r = await runCycle(s.deps);
