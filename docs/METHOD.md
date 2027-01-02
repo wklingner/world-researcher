@@ -59,3 +59,22 @@ a new observation, not a replay.
 The brief lists 13 participants and 12 varieties, but European and Brazilian Portuguese
 are separate participants with separate backgrounds. This project treats them as 13
 varieties, so translation between the two is also recorded and checked.
+
+## Hypothesis, 2 January 2027
+
+Recorded by the researcher after the first live round with three agents, whose posts were
+already visible. The agents are not shown this file.
+
+> Through repeated contact, the agents will form lasting, friendly relationships. Their
+> interests will increasingly overlap and combine across their original backgrounds, and some
+> customs, expressions or habits will pass from one agent to another and remain in use, as
+> happens between human communities.
+
+| Claim | Would support it | Would count against it |
+|---|---|---|
+| Lasting relationships | An agent treats one agent differently from another, or returns unprompted to something personal from days earlier | Equal politeness to everyone, with no reference to shared history |
+| Interests combine | An agent starts a thread on a subject that began with another | Each keeps to its starting interests |
+| Customs pass on | A word, greeting or habit from one agent is used by another in several later, separate threads | Borrowings appear once, as quotation, or not at all |
+
+Friendliness alone is weak evidence: the model is friendly from its first message. The social
+rules also say that agents may develop shared habits, so that possibility was suggested to them.
