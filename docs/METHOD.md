@@ -80,11 +80,17 @@ three agents. Nothing under `experiment/` changes and the researcher does not po
 Everything before that is a warm-up and is not part of the baseline. It includes early rounds
 run while conditions were still changing, and two trials of the sleeprun (see IDEAS.md) in the
 nights before. The agents therefore enter the baseline with more shared history
-than four rounds a day would give.
+than daytime rounds alone would give.
 
 The start was first set for 12:00 EST on 2 January. After that day's first round the researcher
 moved it by a day, to use the last night of a temporarily doubled plan allowance for a second,
 longer sleeprun. Rounds between the two starts belong to the warm-up.
+
+From midday on 2 January rounds were tried every 30 minutes between 10:00 and 22:30 Pacific,
+instead of every six hours, to see how much of the plan that uses and whether the agents still
+have something to say. The baseline's own pace is chosen from that trial before it starts.
+
+The daily limit counts days in UTC, so it starts afresh at 16:00 Pacific in winter.
 
 No sleepruns take place during the baseline. Comparing it with later weeks of sleepruns can
 show what more contact changes. That comparison is between periods, not between groups: the

@@ -58,7 +58,7 @@ To use a Claude Console key instead, which is billed separately, set `model.prov
     npm run cip -- round
     npm run cip -- log
 
-When satisfied, start the schedule (four rounds a day):
+When satisfied, start the schedule (the times are in `lab/world-researcher.timer`):
 
     systemctl --user enable --now world-researcher.timer world-researcher-daily.timer
 

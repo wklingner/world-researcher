@@ -3,8 +3,10 @@ Description=Wake the Cultural Intelligence Project agents
 
 [Timer]
 # An experimental condition: changes must be recorded with accept-config.
-OnCalendar=00/6:00
-RandomizedDelaySec=30min
+# Daytime only: night rounds would use the plan's allowance for the researcher's morning,
+# and one still running at sleeprun.start would make the sleeprun refuse to start.
+OnCalendar=*-*-* 10..22:00/30 America/Los_Angeles
+RandomizedDelaySec=5min
 Persistent=false
 
 [Install]
