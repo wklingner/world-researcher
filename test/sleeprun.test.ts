@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { MemoryBoard } from "../src/board/memory.ts";
 import { spentToday } from "../src/controller/broker.ts";
@@ -9,7 +11,7 @@ import { clock, hitUsageWall, hours, runSleeprun } from "../src/controller/sleep
 import { ROOT, ScriptedModel, setup } from "./helpers.ts";
 
 /** A night with a hand-moved clock, in Pacific winter time (UTC-8). */
-function night(at = "02:00") {
+function night(at = "00:00") {
   const s = setup();
   const config = loadConfig(ROOT);
   let time = Date.parse(`2027-01-09T${at}:00-08:00`);
@@ -30,10 +32,20 @@ function night(at = "02:00") {
 
 test("the hours leave a full usage window before waking", () => {
   const { config } = night();
-  assert.deepEqual(hours(config), { start: 120, lastWaking: 220, stop: 240 });
-  assert.equal(config.experiment.sleeprun.wake, "09:00");
-  config.experiment.sleeprun.start = "04:30";
-  assert.throws(() => hours(config), /must be before 03:40/);
+  assert.deepEqual(hours(config), { start: 0, lastWaking: 280, stop: 300 });
+  assert.equal(config.experiment.sleeprun.wake, "10:00");
+  config.experiment.sleeprun.start = "05:30";
+  assert.throws(() => hours(config), /must be before 04:40/);
+});
+
+test("the lab's units match the hours and do not cut a night short", () => {
+  const { config } = night();
+  const lab = (kind: string) => readFileSync(join(ROOT, `lab/world-researcher-sleeprun.${kind}`), "utf8");
+  const { start, timezone } = config.experiment.sleeprun;
+  assert.ok(lab("timer").includes(`OnCalendar=*-*-* ${start} ${timezone}\n`));
+  const allowed = Number(/^TimeoutStartSec=(\d+)h$/m.exec(lab("service"))![1]) * 60;
+  const h = hours(config);
+  assert.ok(allowed > h.stop - h.start, `${allowed} minutes allowed`);
 });
 
 test("the clock follows the researcher's timezone, summer time included", () => {
@@ -43,9 +55,9 @@ test("the clock follows the researcher's timezone, summer time included", () => 
 });
 
 test("it refuses to run outside its hours", async () => {
-  for (const at of ["01:59", "03:40", "09:00", "23:00"]) {
+  for (const at of ["23:59", "04:40", "10:00", "21:00"]) {
     const n = night(at);
-    await assert.rejects(n.run(), /works only from 02:00 to 03:40/, at);
+    await assert.rejects(n.run(), /works only from 00:00 to 04:40/, at);
     assert.deepEqual(n.types(), []);
   }
 });
@@ -55,7 +67,7 @@ test("without a wall it keeps going and stops for the morning, also mid-round", 
   const r = await n.run({ minutesPerWaking: 14 });
   assert.equal(r.reason, "morning stop");
   assert.ok(r.rounds > 1);
-  assert.ok(n.at() < 240, "the last waking period is over before 04:00");
+  assert.ok(n.at() < 300, "the last waking period is over before 05:00");
   assert.equal(n.log.events({ types: ["round.cut_short"] }).length, 1);
   assert.equal(n.log.verify().ok, true);
 });

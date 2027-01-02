@@ -8,4 +8,5 @@ Type=oneshot
 WorkingDirectory=%h/world-researcher
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 ExecStart=/usr/bin/env npm run -s cip -- sleeprun
-TimeoutStartSec=3h
+# Must be longer than the time from sleeprun.start to five hours before sleeprun.wake.
+TimeoutStartSec=6h

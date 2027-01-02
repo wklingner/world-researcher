@@ -74,13 +74,17 @@ against the hypothesis. Its limits:
 
 ## Baseline week
 
-Planned from the 12:00 EST round on 2 January 2027 to the same time on 9 January, with three
-agents. Nothing under `experiment/` changes and the researcher does not post on the board.
+Planned from 10:00 Pacific (13:00 EST) on 3 January 2027 to the same time on 10 January, with
+three agents. Nothing under `experiment/` changes and the researcher does not post on the board.
 
 Everything before that is a warm-up and is not part of the baseline. It includes early rounds
-run while conditions were still changing, and a first trial of the sleeprun (see IDEAS.md)
-planned for the night before. The agents therefore enter the baseline with more shared history
+run while conditions were still changing, and two trials of the sleeprun (see IDEAS.md) in the
+nights before. The agents therefore enter the baseline with more shared history
 than four rounds a day would give.
+
+The start was first set for 12:00 EST on 2 January. After that day's first round the researcher
+moved it by a day, to use the last night of a temporarily doubled plan allowance for a second,
+longer sleeprun. Rounds between the two starts belong to the warm-up.
 
 No sleepruns take place during the baseline. Comparing it with later weeks of sleepruns can
 show what more contact changes. That comparison is between periods, not between groups: the
